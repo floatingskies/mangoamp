@@ -13,17 +13,19 @@ import (
 )
 
 const (
-	minWideWidth   = 94
-	minWideHeight  = 24
-	minStackWidth  = 48
-	compactAirRows = 7
-	helpMaxWidth   = 68
-	helpMaxHeight  = 20
-	keyColumnWidth = 14
-	volumeBarMax   = 12
-	volumeBarMin   = 4
-	descriptionMin = 21
-	visualizerMax  = 7
+	minWideWidth    = 94
+	minWideHeight   = 24
+	minStackWidth   = 48
+	compactAirRows  = 7
+	helpMaxWidth    = 68
+	helpMaxHeight   = 20
+	keyColumnWidth  = 14
+	volumeBarMax    = 12
+	volumeBarMin    = 4
+	descriptionMin  = 21
+	visualizerMax   = 7
+	playlistMinRows = 4
+	playlistMaxRows = 8
 )
 
 // levelBlocks maps an eighth-step height to a block rune.
@@ -44,7 +46,7 @@ func lineCount(s string) int { return strings.Count(s, "\n") + 1 }
 
 func (m *Model) headerHeight() int {
 	if m.width >= 58 && m.height >= 20 {
-		return 3
+		return 2
 	}
 	return 1
 }
@@ -68,39 +70,78 @@ func (m *Model) stacked() bool {
 	return !m.wide() && m.width >= minStackWidth && m.bodyHeight() >= 12
 }
 
+func clamp(v, lo, hi int) int { return min(max(v, lo), max(hi, lo)) }
+
+// headerView draws the Winamp-style strip: a title bar with the stream state,
+// then the wordmark and the song that is playing.
 func (m *Model) headerView(w int) string {
-	indicator := m.headerIndicator()
 	if m.headerHeight() == 1 {
-		left := wordmarkText + styleSubtitle.Render("  ·  ripe radio") + indicator
-		right := styleMuted.Render(fmt.Sprintf("%d stations", len(m.all)))
-		return between(left, right, w)
+		left := wordmarkText
+		if st, ok := m.featuredStation(); ok {
+			left += "  " + styleSubtitle.Render(st.Name)
+		}
+		return between(left, m.headerState(), w)
 	}
 
-	art := strings.Join([]string{
-		styleArtTop.Render("   ▄█████▄"),
-		styleArtMid.Render("  █████████"),
-		styleArtLow.Render("   ▀█████▀"),
-	}, "\n")
-	info := strings.Join([]string{
-		wordmarkText + "  " + styleVersion.Render("v"+m.version),
-		styleSubtitle.Render(fmt.Sprintf("ripe radio · %d live stations", len(m.all))) + indicator,
-		ruleText,
-	}, "\n")
-	return lipgloss.JoinHorizontal(lipgloss.Top, art, "   ", info)
+	left := "  " + wordmarkText + "  " + styleVersion.Render(versionLabel(m.version)) +
+		styleSubtitle.Render(fmt.Sprintf("  ·  ripe radio · %d stations", len(m.all)))
+	avail := w - lipgloss.Width(left) - 3
+	right := ""
+	if avail >= 14 {
+		if m.playing >= 0 {
+			title := m.nowPlaying
+			if title == "" {
+				title = "tuning in"
+			}
+			right = stylePlay.Render("♪ ") + styleNow.Render(marquee(title, min(avail-2, 60), m.visualFrame()))
+		} else if st, ok := m.selectedStation(); ok {
+			right = styleFaint.Render("next · ") + styleMuted.Render(st.Name)
+		}
+	}
+	return titleBar(m.headerState(), w) + "\n" + between(left, right, w)
 }
 
-// headerIndicator shows the state of the stream in the header.
-func (m *Model) headerIndicator() string {
+// titleBar is the heavy top line of the main window.
+func titleBar(right string, w int) string {
+	const label = "[ MANGOAMP ]"
+	labelW := lipgloss.Width(label)
+	if w < labelW+6 {
+		return styleBarEdge.Render(strings.Repeat("━", max(w, 0)))
+	}
+	seg := ""
+	if right != "" {
+		seg = " " + right + " "
+	}
+	pad := w - 4 - labelW - lipgloss.Width(seg)
+	if pad < 3 {
+		seg = ""
+		pad = w - 4 - labelW
+	}
+	pad = max(pad, 0)
+	return styleBarEdge.Render("┏━") + styleBarTitle.Render(label) +
+		styleBarEdge.Render(strings.Repeat("━", pad)) + seg +
+		styleBarEdge.Render("━┓")
+}
+
+// headerState names the stream state in the title bar.
+func (m *Model) headerState() string {
 	switch {
 	case m.playing < 0:
-		return ""
+		if m.backendErr != nil {
+			return styleError.Render("! no audio")
+		}
+		return styleStandby.Render("○ standby")
 	case m.paused:
-		return stylePaused.Render("   ❚❚ paused")
-	case m.visualFrame()/4%2 == 0:
-		return styleLive.Render("   ● on air")
-	default:
-		return styleLiveDim.Render("   ● on air")
+		return stylePaused.Render("❚❚ paused")
 	}
+	badge := "● LIVE"
+	if m.metaBitrate > 0 {
+		badge += fmt.Sprintf(" %dkbps", m.metaBitrate)
+	}
+	if m.visualFrame()/5%2 == 0 {
+		return styleLive.Render(badge)
+	}
+	return styleLiveDim.Render(badge)
 }
 
 func (m *Model) footerView(w int) string {
@@ -144,6 +185,20 @@ func (m *Model) statusLine(width int) string {
 	if m.backendErr != nil {
 		return styleError.Render("! " + shortErr(m.backendErr))
 	}
+	if m.pane == paneTracks {
+		if e, ok := m.selectedTrack(); ok {
+			head := stylePlay.Render("♪ ")
+			if m.paused {
+				head = stylePaused.Render("❚❚ ")
+			}
+			tail := " · heard " + e.At.Format("15:04")
+			if m.cfg.IsTrackFavorite(trackKey(e.Title)) {
+				tail += " · ★ picked"
+			}
+			return head + styleNow.Render(e.Title) + styleMuted.Render(tail)
+		}
+		return styleMuted.Render("the playlist fills as the radio announces songs")
+	}
 	if len(m.visible) == 0 {
 		return styleMuted.Render("no matches · esc clears the filter")
 	}
@@ -168,13 +223,12 @@ func (m *Model) statusLine(width int) string {
 func (m *Model) keysLine(w int) string {
 	full := renderKeys([][2]string{
 		{"space", "tune/pause"},
-		{"s", "stop"},
+		{"tab", "pane"},
 		{"j/k", "move"},
+		{"x", "playlist"},
 		{"/", "find"},
 		{"f", "pick"},
 		{"-/+", "vol"},
-		{"m", "mute"},
-		{"r", "random"},
 		{"?", "keys"},
 		{"q", "quit"},
 	})
@@ -183,7 +237,7 @@ func (m *Model) keysLine(w int) string {
 	}
 	medium := renderKeys([][2]string{
 		{"space", "tune"},
-		{"s", "stop"},
+		{"tab", "pane"},
 		{"j/k", "move"},
 		{"/", "find"},
 		{"f", "pick"},
@@ -195,9 +249,8 @@ func (m *Model) keysLine(w int) string {
 	}
 	minimal := renderKeys([][2]string{
 		{"space", "tune"},
-		{"s", "stop"},
+		{"tab", "pane"},
 		{"/", "find"},
-		{"?", "help"},
 		{"q", "quit"},
 	})
 	return ansi.Truncate(minimal, w, "…")
@@ -241,21 +294,73 @@ func (m *Model) bodyView(w, h int) string {
 	if m.showHelp {
 		return m.helpView(w, h)
 	}
-	if m.wide() {
+	switch {
+	case m.wide():
+		plH := m.playlistHeight()
+		mainH := h - plH
 		leftW := min(56, max(38, w*42/100))
 		rightW := w - leftW - 1
-		return lipgloss.JoinHorizontal(lipgloss.Top,
-			m.listPanel(leftW, h), " ", m.airPanel(rightW, h))
-	}
-	if m.stacked() {
-		airH := min(compactAirRows, h)
-		listH := h - airH
-		if listH >= 3 {
-			return lipgloss.JoinVertical(lipgloss.Left,
-				m.airPanel(w, airH), m.listPanel(w, listH))
+		top := lipgloss.JoinHorizontal(lipgloss.Top,
+			m.listPanel(leftW, mainH), " ", m.airPanel(rightW, mainH))
+		if plH <= 0 {
+			return top
 		}
+		return lipgloss.JoinVertical(lipgloss.Left, top, m.playlistPanel(w, plH))
+
+	case m.stacked():
+		airH := min(compactAirRows, h)
+		rest := h - airH
+		plH := m.playlistHeight()
+		if rest < 4 {
+			if m.pane == paneTracks {
+				return m.playlistPanel(w, h)
+			}
+			return m.listPanel(w, h)
+		}
+		if plH <= 0 || plH >= rest-2 {
+			if m.pane == paneTracks {
+				return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.playlistPanel(w, rest))
+			}
+			return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.listPanel(w, rest))
+		}
+		return lipgloss.JoinVertical(lipgloss.Left,
+			m.airPanel(w, airH), m.listPanel(w, rest-plH), m.playlistPanel(w, plH))
+	}
+
+	if m.pane == paneTracks {
+		return m.playlistPanel(w, h)
 	}
 	return m.listPanel(w, h)
+}
+
+// playlistHeight returns the height of the playlist window, or 0 when the
+// terminal is too short to show one.
+func (m *Model) playlistHeight() int {
+	bodyH := m.bodyHeight()
+	if bodyH < 18 {
+		return 0
+	}
+	switch {
+	case m.wide():
+		h := bodyH / 3
+		maxH := min(playlistMaxRows, bodyH-9)
+		if m.playlistBig {
+			h = bodyH * 55 / 100
+			maxH = bodyH - 9
+		}
+		return clamp(h, playlistMinRows, maxH)
+	case m.stacked():
+		rest := bodyH - compactAirRows
+		if rest < 10 {
+			return 0
+		}
+		h := rest / 3
+		if m.playlistBig {
+			h = bodyH * 40 / 100
+		}
+		return clamp(h, playlistMinRows, min(playlistMaxRows+2, rest-4))
+	}
+	return 0
 }
 
 func (m *Model) listPanel(w, h int) string {
@@ -263,9 +368,9 @@ func (m *Model) listPanel(w, h int) string {
 	innerH := max(h-2, 1)
 	m.ensureVisible(innerH)
 
-	title := fmt.Sprintf("THE ORCHARD · %d", len(m.all))
+	title := fmt.Sprintf("CHANNELS · %d", len(m.all))
 	if m.filter != "" {
-		title = fmt.Sprintf("THE ORCHARD · %d/%d", len(m.visible), len(m.all))
+		title = fmt.Sprintf("CHANNELS · %d/%d", len(m.visible), len(m.all))
 	}
 	if m.offset > 0 && m.offset+innerH < len(m.visible) {
 		title += " ↑↓"
@@ -291,7 +396,11 @@ func (m *Model) listPanel(w, h int) string {
 			content[1] = fit(styleFaint.Render("  esc clears the filter"), innerW)
 		}
 	}
-	return drawPanel(title, w, h, styleLeafEdge, content)
+	edge, titleStyle := styleLeafEdge, styleTitleIdle
+	if m.pane == paneStations {
+		titleStyle = styleTitleActive
+	}
+	return drawWindow(title, w, h, edge, titleStyle, content)
 }
 
 func (m *Model) stationRow(st stations.Station, idx, innerW int, selected bool) string {
@@ -299,7 +408,7 @@ func (m *Model) stationRow(st stations.Station, idx, innerW int, selected bool) 
 	marker := " "
 	if playing {
 		marker = "●"
-	} else if selected {
+	} else if selected && m.pane == paneStations {
 		marker = "▸"
 	}
 	num := fmt.Sprintf("%02d", idx+1)
@@ -326,7 +435,7 @@ func (m *Model) stationRow(st stations.Station, idx, innerW int, selected bool) 
 	}
 
 	plain := marker + " " + num + " " + name + genre + " " + star
-	if selected {
+	if selected && m.pane == paneStations {
 		return styleSelected.Render(plain)
 	}
 
@@ -347,11 +456,88 @@ func (m *Model) stationRow(st stations.Station, idx, innerW int, selected bool) 
 		starStyle.Render(star)
 }
 
+// playlistPanel is the Winamp playlist window: the songs this station played.
+func (m *Model) playlistPanel(w, h int) string {
+	innerW := max(w-2, 1)
+	innerH := max(h-2, 1)
+
+	title := "PLAYLIST"
+	if st, ok := m.featuredStation(); ok {
+		title += " · " + strings.ToUpper(st.Name)
+	}
+	entries := m.playlistEntries()
+	if len(entries) > 0 {
+		title += fmt.Sprintf(" · %d", len(entries))
+	}
+	m.ensureTrackVisible(innerH)
+	if len(entries) > innerH {
+		if m.trackOff > 0 && m.trackOff+innerH < len(entries) {
+			title += " ↑↓"
+		} else if m.trackOff > 0 {
+			title += " ↑"
+		} else {
+			title += " ↓"
+		}
+	}
+
+	content := make([]string, 0, innerH)
+	if len(entries) == 0 {
+		content = append(content, fit(styleMuted.Render("  no songs yet"), innerW))
+		if innerH > 1 {
+			content = append(content, fit(styleFaint.Render("  titles land here as the radio names them"), innerW))
+		}
+	}
+	for row := 0; len(content) < innerH; row++ {
+		pos := m.trackOff + row
+		if pos >= len(entries) {
+			content = append(content, "")
+			continue
+		}
+		selected := m.pane == paneTracks && pos == m.trackCur
+		content = append(content, m.trackRow(entries[pos], innerW, selected))
+	}
+
+	edge, titleStyle := styleLeafEdge, styleTitleIdle
+	if m.pane == paneTracks {
+		edge, titleStyle = styleMangoEdge, styleTitleActive
+	}
+	return drawWindow(title, w, h, edge, titleStyle, content)
+}
+
+func (m *Model) trackRow(e trackEntry, innerW int, selected bool) string {
+	playing := m.playing >= 0 && strings.EqualFold(e.Title, m.nowPlaying)
+	marker := " "
+	markerStyle := styleFaint
+	nameStyle := styleTrack
+	if playing {
+		marker, markerStyle, nameStyle = "♪", stylePlay, stylePlay
+	} else if selected {
+		marker, markerStyle = "▸", styleKey
+	}
+	star := " "
+	starStyle := styleFaint
+	if m.cfg.IsTrackFavorite(trackKey(e.Title)) {
+		star, starStyle = "★", styleStar
+	}
+	nameW := max(innerW-11, 1)
+	name := fit(e.Title, nameW)
+	stamp := e.At.Format("15:04")
+
+	plain := marker + " " + stamp + "  " + name + " " + star
+	if selected {
+		return styleSelected.Render(plain)
+	}
+	return markerStyle.Render(marker) + " " +
+		styleTime.Render(stamp) + "  " +
+		nameStyle.Render(name) + " " +
+		starStyle.Render(star)
+}
+
 func (m *Model) airPanel(w, h int) string {
 	innerW := max(w-2, 1)
 	innerH := max(h-2, 1)
 	compact := h <= compactAirRows
-	return drawPanel("ON AIR", w, h, styleMangoEdge, m.airContent(innerW, innerH, compact))
+	return drawWindow("ON AIR", w, h, styleMangoEdge, styleTitleIdle, m.airContent(innerW, innerH, compact))
 }
 
 func (m *Model) airContent(innerW, innerH int, compact bool) []string {
@@ -373,14 +559,7 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 		} else {
 			title = styleMuted.Render("press enter or space to tune in")
 		}
-		vol := m.volumeLine(innerW)
-		var last string
-		if m.playing >= 0 {
-			last = between(styleFaint.Render(st.Description), styleMuted.Render(fmtDuration(m.elapsed())), innerW)
-		} else {
-			last = styleMuted.Render("ready · press enter or space")
-		}
-		return []string{status, line2, title, vol, last}
+		return []string{status, line2, title, m.volumeLine(innerW), m.transportLine(innerW)}
 	}
 
 	label := "NOW PLAYING"
@@ -402,7 +581,7 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 	top = append(top, desc...)
 	top = append(top, "", styleLabel.Render(label), title)
 
-	bottom := []string{"", m.volumeLine(innerW), m.tunedLine()}
+	bottom := []string{"", m.volumeLine(innerW), m.transportLine(innerW)}
 	avail := innerH - len(top) - len(bottom)
 
 	if avail < 4 && len(desc) > 0 {
@@ -424,6 +603,11 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 		lines = append(lines, "")
 	}
 	return lines
+}
+
+func (m *Model) featuredStation() (stations.Station, bool) {
+	st, _, ok := m.featured()
+	return st, ok
 }
 
 func (m *Model) featured() (stations.Station, int, bool) {
@@ -515,11 +699,22 @@ func (m *Model) volumeLine(innerW int) string {
 	return styleLabel.Render("VOL") + "  " + bar.String() + "  " + styleMuted.Render(value)
 }
 
-func (m *Model) tunedLine() string {
-	if m.playing < 0 {
-		return styleLabel.Render("TUNED") + "  " + styleMuted.Render("—")
+// transportLine looks like a Winamp transport: the keys that drive it are in
+// the footer and in the key sheet.
+func (m *Model) transportLine(innerW int) string {
+	play := "▶"
+	if m.playing >= 0 && !m.paused {
+		play = "❚❚"
 	}
-	return styleLabel.Render("TUNED") + "  " + styleNow.Render(fmtDuration(m.elapsed()))
+	buttons := styleTransport.Render("◀◀") + "  " +
+		styleKey.Render(play) + "  " +
+		styleTransport.Render("■") + "  " +
+		styleTransport.Render("▶▶")
+	right := "--:--"
+	if m.playing >= 0 {
+		right = fmtDuration(m.elapsed())
+	}
+	return between("  "+buttons, styleFaint.Render(right), innerW)
 }
 
 // visualize draws a mirrored spectrum. Each column eases toward its target,
@@ -615,21 +810,20 @@ func (m *Model) helpView(w, h int) string {
 	innerH := max(ph-2, 1)
 
 	all := []string{
-		styleLabel.Render("MANGOAMP") + styleMuted.Render("  v"+m.version+" · ripe radio"),
+		styleLabel.Render("MANGOAMP") + styleMuted.Render("  "+versionLabel(m.version)+" · ripe radio"),
 		styleMuted.Render("A tiny radio for the terminal."),
 		"",
 		keyHelp("space / enter", "tune, pause, resume"),
-		keyHelp("s", "stop the stream"),
-		keyHelp("j k / arrows", "move through the orchard"),
-		keyHelp("[ ]", "previous / next station"),
-		keyHelp("r", "surprise me"),
+		keyHelp("s / r", "stop · surprise me"),
+		keyHelp("tab / x", "switch pane · size playlist"),
+		keyHelp("j k / arrows", "move in the focused pane"),
+		keyHelp("1-9 / [ ]", "quick tune · prev/next"),
 		keyHelp("/", "find by name, genre, word"),
-		keyHelp("f", "pick / unpick a favourite"),
-		keyHelp("- +", "volume down / up"),
-		keyHelp("m", "mute"),
-		keyHelp("?", "close these keys"),
-		keyHelp("q", "quit"),
+		keyHelp("f", "pick a channel or a song"),
+		keyHelp("- + / m", "volume down / up · mute"),
+		keyHelp("? / q", "close these keys · quit"),
 		"",
+		styleMuted.Render("Songs: the playlist keeps what the station announces."),
 		styleMuted.Render("Stations: radio.cliamp.stream"),
 		styleFaint.Render("Not affiliated with cliamp or Omarchy."),
 	}
@@ -637,7 +831,7 @@ func (m *Model) helpView(w, h int) string {
 	for i := 0; i < len(all) && len(content) < innerH; i++ {
 		content = append(content, fit(all[i], innerW))
 	}
-	box := drawPanel("KEYS", pw, ph, styleLeafEdge, content)
+	box := drawWindow("KEYS", pw, ph, styleLeafEdge, styleTitleActive, content)
 	return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, box)
 }
 
@@ -660,20 +854,22 @@ func (m *Model) ensureVisible(rows int) {
 	m.offset = min(max(m.offset, 0), maxOffset)
 }
 
-func drawPanel(title string, totalW, totalH int, edge lipgloss.Style, content []string) string {
+// drawWindow draws a panel with a heavy frame and a title strip, the way a
+// Winamp window is built.
+func drawWindow(title string, totalW, totalH int, edge, titleStyle lipgloss.Style, content []string) string {
 	if totalW < 4 || totalH < 3 {
 		return ""
 	}
 	innerW := totalW - 2
 	innerH := totalH - 2
 
-	label := " " + ansi.Truncate(title, max(innerW-3, 1), "…") + " "
-	dashes := max(innerW-1-lipgloss.Width(label), 0)
+	label := " " + ansi.Truncate(title, max(innerW-4, 1), "…") + " "
+	dashes := max(totalW-3-lipgloss.Width(label), 0)
 
 	var b strings.Builder
-	b.WriteString(edge.Render("╭─"))
-	b.WriteString(styleLabel.Render(label))
-	b.WriteString(edge.Render(strings.Repeat("─", dashes) + "╮"))
+	b.WriteString(edge.Render("┏━"))
+	b.WriteString(titleStyle.Render(label))
+	b.WriteString(edge.Render(strings.Repeat("━", dashes) + "┓"))
 	b.WriteByte('\n')
 
 	for i := 0; i < innerH; i++ {
@@ -685,15 +881,15 @@ func drawPanel(title string, totalW, totalH int, edge lipgloss.Style, content []
 		if pad := innerW - lipgloss.Width(line); pad > 0 {
 			line += strings.Repeat(" ", pad)
 		}
-		b.WriteString(edge.Render("│"))
+		b.WriteString(edge.Render("┃"))
 		b.WriteString(line)
-		b.WriteString(edge.Render("│"))
+		b.WriteString(edge.Render("┃"))
 		if i < innerH-1 {
 			b.WriteByte('\n')
 		}
 	}
 	b.WriteByte('\n')
-	b.WriteString(edge.Render("╰" + strings.Repeat("─", innerW) + "╯"))
+	b.WriteString(edge.Render("┗" + strings.Repeat("━", innerW) + "┛"))
 	return b.String()
 }
 
@@ -761,6 +957,19 @@ func marquee(s string, width, frame int) string {
 		out[i] = loop[(off+i)%len(loop)]
 	}
 	return string(out)
+}
+
+// versionLabel shows a short, tidy version. A git describe string such as
+// v0.1.0-1-g05ff347-dirty keeps only its release part.
+func versionLabel(v string) string {
+	v = strings.TrimPrefix(v, "v")
+	if i := strings.IndexByte(v, '-'); i > 0 {
+		v = v[:i]
+	}
+	if v == "" {
+		return "v0"
+	}
+	return "v" + v
 }
 
 func fmtDuration(d time.Duration) string {

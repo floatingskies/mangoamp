@@ -1,5 +1,5 @@
 // Package config persists the small amount of state Mangoamp remembers:
-// picked stations, the last tuned station, volume, and mute.
+// picked stations and songs, the last tuned station, volume, and mute.
 package config
 
 import (
@@ -21,10 +21,11 @@ const (
 // Config is the on-disk configuration. Unknown fields are ignored so older
 // binaries can read files written by newer ones.
 type Config struct {
-	Favorites   []string `json:"favorites,omitempty"`
-	LastStation string   `json:"last_station,omitempty"`
-	Volume      int      `json:"volume"`
-	Muted       bool     `json:"muted,omitempty"`
+	Favorites      []string `json:"favorites,omitempty"`
+	TrackFavorites []string `json:"track_favorites,omitempty"`
+	LastStation    string   `json:"last_station,omitempty"`
+	Volume         int      `json:"volume"`
+	Muted          bool     `json:"muted,omitempty"`
 }
 
 // Default returns the config used on first launch.
@@ -125,9 +126,30 @@ func (c Config) IsFavorite(slug string) bool {
 	return slices.Contains(c.Favorites, slug)
 }
 
+// ToggleTrackFavorite adds or removes a song title from the picked songs.
+// The key is the normalized title, so casing and spacing do not matter.
+func (c *Config) ToggleTrackFavorite(key string) bool {
+	if key == "" {
+		return false
+	}
+	if slices.Contains(c.TrackFavorites, key) {
+		c.TrackFavorites = slices.DeleteFunc(c.TrackFavorites, func(s string) bool { return s == key })
+		return false
+	}
+	c.TrackFavorites = append(c.TrackFavorites, key)
+	return true
+}
+
+// IsTrackFavorite reports whether a song title is picked.
+func (c Config) IsTrackFavorite(key string) bool {
+	return key != "" && slices.Contains(c.TrackFavorites, key)
+}
+
 func (c *Config) normalize() {
 	c.Volume = min(max(c.Volume, 0), maxVolume)
 	// Keep stable ordering for friendlier diffs and dedupe accidental repeats.
 	slices.Sort(c.Favorites)
 	c.Favorites = slices.Compact(c.Favorites)
+	slices.Sort(c.TrackFavorites)
+	c.TrackFavorites = slices.Compact(c.TrackFavorites)
 }

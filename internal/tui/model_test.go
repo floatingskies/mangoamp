@@ -161,6 +161,52 @@ func TestVolumeAndMute(t *testing.T) {
 	}
 }
 
+func TestPlaylistFocusAndSongs(t *testing.T) {
+	m := testModel(t)
+	m.addTrack("lofi", "Aso — Seasons")
+	m.addTrack("lofi", "Aso — Seasons") // the stream repeats a title
+	m.addTrack("lofi", "Juno — Ripe")
+	if got := len(m.playlistEntries()); got != 2 {
+		t.Fatalf("playlist has %d songs, want 2", got)
+	}
+	m.playing = 0
+	m.nowPlaying = "Juno — Ripe"
+
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.pane != paneTracks {
+		t.Fatal("tab should focus the playlist")
+	}
+	view := ansi.Strip(m.View())
+	if !strings.Contains(view, "PLAYLIST") || !strings.Contains(view, "Juno — Ripe") {
+		t.Errorf("playlist window missing from the view:\n%s", view)
+	}
+
+	m.Update(keyRunes("j"))
+	if e, _ := m.selectedTrack(); e.Title != "Aso — Seasons" {
+		t.Errorf("selected song = %q, want the older one", e.Title)
+	}
+	m.Update(keyRunes("f"))
+	if !m.cfg.IsTrackFavorite(trackKey("Aso — Seasons")) {
+		t.Error("f in the playlist should pick the song")
+	}
+	cfg, _, err := config.Load()
+	if err != nil {
+		t.Fatalf("load saved config: %v", err)
+	}
+	if !cfg.IsTrackFavorite(trackKey("aso — seasons")) {
+		t.Error("picked song was not written to disk")
+	}
+
+	if m.playlistHeight() == 0 {
+		t.Fatal("a 100x30 terminal should show the playlist")
+	}
+	before := m.playlistHeight()
+	m.Update(keyRunes("x"))
+	if m.playlistHeight() <= before {
+		t.Error("x should grow the playlist")
+	}
+}
+
 func TestHelpOverlay(t *testing.T) {
 	m := testModel(t)
 	m.Update(keyRunes("?"))

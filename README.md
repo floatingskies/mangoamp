@@ -15,33 +15,50 @@ volume and pause go to the running stream over a control socket, so the music
 never restarts for a volume change.
 
 ```
-   ▄█████▄    MANGOAMP  v0.1.0
-  █████████   ripe radio · 14 live stations
-   ▀█████▀    ────────────────────────────────
-╭─ THE ORCHARD · 14 ─────────────────────╮ ╭─ ON AIR ──────────────────────────────╮
-│● 01 Lofi                        chill  │ │● LIVE                          128 kbps│
-│  02 Meditative                ambient  │ │                                       │
-│  03 Synthwave                   retro  │ │● LOFI                                 │
-│  04 EDM                         dance  │ │  Lo-fi · Chillhop                     │
-│  05 Chiptunes                   8-bit  │ │Lofi 24/7 with StreamBeats             │
-│  06 Amiga                     tracker  │ │                                       │
-│  07 NCS                           ncs  │ │NOW PLAYING                            │
-│  08 NCS House                   house  │ │Ketsa - Lofi Hip Hop Mix 4             │
-│  09 NCS Dubstep               dubstep ✦│ │                                       │
-│  10 NCS Drum & Bass               dnb  │ │▁▂▄▆█▇▅▃▂▁▂▄▆████▆▄▂▁▂▃▅▇█▇▅▃▂▁▂▄▆▇█▇▅▃  │
-│  11 NCS Trap                     trap  │ │                                       │
-│  12 NCS Phonk                   phonk  │ │VOL  ▰▰▰▰▰▰▰▱▱▱▱▱  70%                 │
-│  13 NCS Pop                       pop  │ │TUNED  04:12                           │
-│  14 NCS Chill                   chill  │ │                                       │
-╰────────────────────────────────────────╯ ╰───────────────────────────────────────╯
- ● ON AIR · Lofi                              ffplay · 70%
- space tune/pause  s stop  j/k move  / find  f pick  -/+ vol  m mute  ? keys  q quit
+┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
+  MANGOAMP  v0.1.0  ·  ripe radio · 14 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
+┃  02 Meditative                ambient  ┃ ┃                                                       ┃
+┃  03 Synthwave                   retro  ┃ ┃● LOFI                                                 ┃
+┃  04 EDM                         dance  ┃ ┃  Lo-fi · Chillhop                                     ┃
+┃  05 Chiptunes                   8-bit  ┃ ┃                                                       ┃
+┃  06 Amiga                     tracker  ┃ ┃NOW PLAYING                                            ┃
+┃  07 NCS                           ncs  ┃ ┃StreamBeats — Mango Sunset (Extended Mix)              ┃
+┃  08 NCS House                   house  ┃ ┃                                                       ┃
+┃  09 NCS Dubstep               dubstep  ┃ ┃                                                       ┃
+┃  10 NCS Drum & Bass               dnb  ┃ ┃                                                       ┃
+┃  11 NCS Trap                     trap  ┃ ┃                                                       ┃
+┃  12 NCS Phonk                   phonk  ┃ ┃                                                       ┃
+┃  13 NCS Pop                       pop  ┃ ┃                                                       ┃
+┃  14 NCS Chill                   chill  ┃ ┃                                                       ┃
+┃                                        ┃ ┃             ▁▃▆▇███▆▅▃▂▂▂▃▄▅▆▇▆▅▃▁         ▁▂▃▃▂▁     ┃
+┃                                        ┃ ┃▆▇██▇▆▅▄▃▃▄▅▇██████████████████████▆▄▂▁▁▂▃▅▇██████▇▆▅▄▃┃
+┃                                        ┃ ┃                                                       ┃
+┃                                        ┃ ┃VOL  ▰▰▰▰▰▰▰▰▱▱▱▱  70%                                 ┃
+┃                                        ┃ ┃  ◀◀  ❚❚  ■  ▶▶                                   03:20┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┏━ PLAYLIST · LOFI · 8 ↓ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  19:21  Philanthrope — Bloom                                                                     ┃
+┃  19:25  Aso — Seasons                                                                            ┃
+┃  19:29  L'Indécis — Soulful                                                                      ┃
+┃  19:33  Sátyr — Orchard Walk                                                                     ┃
+┃  19:37  Blue Wednesday — Perks                                                                   ┃
+┃  19:41  Kudasaibeats — Green Tea                                                                 ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+● ON AIR · Lofi                                                                            mpv · 70%
+space tune/pause  tab pane  j/k move  x playlist  / find  f pick  -/+ vol  ? keys  q quit
 ```
 
-The layout adapts: side by side on wide terminals, an on-air strip above the
-list on medium ones, and a compact list-only view when space is tight. The
-spectrum eases between frames, and the clock slows right down when nothing is
-playing so an idle Mangoamp uses almost no CPU.
+The layout adapts: side by side with a playlist window on wide terminals, an
+on-air strip above the list on medium ones, and a compact list-only view when
+space is tight. `tab` moves the keys between the channel list and the playlist,
+and `x` grows the playlist. The spectrum eases between frames, and the clock
+slows right down when nothing is playing so an idle Mangoamp uses almost no CPU.
+
+A live stream cannot skip to the next song. What Mangoamp can do is remember
+the titles the station announces: the playlist fills as you listen, you browse
+it with `tab` and `j` `k`, and `f` picks a song you want to find again.
 
 ## Install
 
@@ -141,14 +158,17 @@ key binding.
 | --- | --- |
 | `space` / `enter` | tune in, pause, resume |
 | `s` | stop the stream |
-| `j` `k` / arrows | move through the orchard |
+| `tab` | move the keys between channels and playlist |
+| `j` `k` / arrows | move in the focused window |
+| `x` | grow or shrink the playlist |
+| `1`-`9` | tune the nth channel at once |
 | `[` `]` | previous / next station |
 | `r` | surprise me |
 | `/` | find by name, genre, or word |
 | `enter` (while finding) | keep the filter |
 | `esc` | clear the filter / close help |
 | `ctrl+u` | reset the filter input |
-| `f` | pick / unpick a favourite (✦) |
+| `f` | pick a channel (✦) or a song (★) |
 | `-` `+` | volume down / up |
 | `m` | mute |
 | `?` | show keys |

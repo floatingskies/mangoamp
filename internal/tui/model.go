@@ -41,19 +41,21 @@ type Options struct {
 
 // Model is the Bubble Tea application state.
 type Model struct {
-	version    string
-	all        []stations.Station
-	visible    []int
-	cursor     int
-	offset     int
-	filter     string
-	filtering  bool
-	showHelp   bool
-	width      int
-	height     int
-	frame      int
-	pauseFrame int
-	levels     []float64 // smoothed visualizer columns
+	version     string
+	all         []stations.Station
+	visible     []int
+	cursor      int
+	offset      int
+	filter      string
+	filtering   bool
+	pane        pane
+	playlistBig bool
+	showHelp    bool
+	width       int
+	height      int
+	frame       int
+	pauseFrame  int
+	levels      []float64 // smoothed visualizer columns
 
 	cfg      config.Config
 	cfgDirty bool
@@ -71,6 +73,9 @@ type Model struct {
 	nowPlaying      string
 	metaBitrate     int
 	metaUnavailable bool
+	tracks          map[string][]trackEntry
+	trackCur        int
+	trackOff        int
 
 	notice     string
 	noticeErr  bool
@@ -114,6 +119,7 @@ func New(opts Options) *Model {
 		playing:  -1,
 		volume:   cfg.Volume,
 		muted:    cfg.Muted,
+		tracks:   make(map[string][]trackEntry),
 		width:    100,
 		height:   30,
 		autoPlay: opts.AutoPlay,
@@ -235,6 +241,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.u.Title != "" {
 			m.nowPlaying = msg.u.Title
 			m.metaUnavailable = false
+			if m.playing >= 0 {
+				m.addTrack(m.all[m.playing].Slug, msg.u.Title)
+			}
 		}
 		return m, nil
 
@@ -315,21 +324,36 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.refilter("")
 		}
 	case "j", "down", "ctrl+n":
-		m.moveCursor(1)
+		m.moveFocused(1)
 	case "k", "up", "ctrl+p":
-		m.moveCursor(-1)
+		m.moveFocused(-1)
 	case "g", "home":
-		m.cursor = 0
-		m.offset = 0
+		if m.pane == paneTracks {
+			m.trackCur, m.trackOff = 0, 0
+		} else {
+			m.cursor = 0
+			m.offset = 0
+		}
 	case "G", "end":
-		if len(m.visible) > 0 {
+		if m.pane == paneTracks {
+			m.trackCur = max(len(m.playlistEntries())-1, 0)
+		} else if len(m.visible) > 0 {
 			m.cursor = len(m.visible) - 1
 		}
 	case "pgdown":
-		m.moveCursor(m.listRows() - 1)
+		m.pageFocused(1)
 	case "pgup":
-		m.moveCursor(-(m.listRows() - 1))
+		m.pageFocused(-1)
+	case "tab", "shift+tab":
+		m.pane = m.pane.other()
+	case "x":
+		m.playlistBig = !m.playlistBig
+		m.trackOff = 0
 	case "enter":
+		if m.pane == paneTracks {
+			m.playlistEnter()
+			return m, nil
+		}
 		idx := m.selected()
 		if idx < 0 {
 			return m, nil
@@ -338,6 +362,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.togglePause()
 		} else {
 			m.tune(idx, true)
+			m.trackCur, m.trackOff = 0, 0
 		}
 	case " ", "space":
 		m.togglePause()
@@ -346,9 +371,14 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "/":
 		m.filtering = true
 		m.filter = ""
+		m.pane = paneStations
 		m.refilter("")
 	case "f":
-		m.toggleFavorite()
+		if m.pane == paneTracks {
+			m.toggleTrackFavorite()
+		} else {
+			m.toggleFavorite()
+		}
 	case "-", "_":
 		m.changeVolume(-5)
 	case "+", "=":
@@ -357,12 +387,44 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.toggleMute()
 	case "r":
 		m.randomStation()
-	case "]", "n":
+	case "]", "n", ">":
 		m.stepStation(1)
-	case "[", "p":
+	case "[", "p", "<":
 		m.stepStation(-1)
+	default:
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			m.quickTune(int(key[0] - '0'))
+		}
 	}
 	return m, nil
+}
+
+func (m *Model) moveFocused(delta int) {
+	if m.pane == paneTracks {
+		m.moveTrackCursor(delta)
+		return
+	}
+	m.moveCursor(delta)
+}
+
+func (m *Model) pageFocused(dir int) {
+	if m.pane == paneTracks {
+		m.moveTrackCursor(dir * max(m.playlistHeight()-2, 1))
+		return
+	}
+	m.moveCursor(dir * max(m.listRows()-1, 1))
+}
+
+func (m *Model) playlistEnter() {
+	if m.playing < 0 {
+		if st, ok := m.featuredStation(); ok {
+			m.tune(lineUpIndex(m.all, st.Slug), true)
+		}
+		return
+	}
+	if e, ok := m.selectedTrack(); ok && e.Title != "" {
+		m.setNotice("live radio · this list is what already played", false)
+	}
 }
 
 func (m *Model) selected() int {
@@ -445,6 +507,7 @@ func (m *Model) tune(idx int, announce bool) {
 
 	m.playing = idx
 	m.paused = false
+	m.trackCur, m.trackOff = 0, 0
 	m.pausedTotal = 0
 	m.pausedAt = time.Time{}
 	m.pauseFrame = 0

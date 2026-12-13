@@ -22,6 +22,10 @@ var (
 	// A soft paper highlight reads better than a solid orange block.
 	colSelectedBg = lipgloss.AdaptiveColor{Light: "#FBE3C2", Dark: "#392B1C"}
 	colSelectedFg = lipgloss.AdaptiveColor{Light: "#7A3E00", Dark: "#FFD9A8"}
+
+	// Title strips: a filled bar marks the pane that takes the keys.
+	colTitleBg = lipgloss.AdaptiveColor{Light: "#B45309", Dark: "#FFB347"}
+	colTitleFg = lipgloss.AdaptiveColor{Light: "#FFF7E6", Dark: "#241A12"}
 )
 
 var (
@@ -45,9 +49,14 @@ var (
 	styleLeafEdge  = lipgloss.NewStyle().Foreground(colLeaf2)
 	styleMangoEdge = lipgloss.NewStyle().Foreground(colDeep)
 	styleVolEmpty  = lipgloss.NewStyle().Foreground(colFaint)
-	styleArtTop    = lipgloss.NewStyle().Foreground(lipgloss.Color("#FFC24B"))
-	styleArtMid    = lipgloss.NewStyle().Foreground(lipgloss.Color("#F59E0B"))
-	styleArtLow    = lipgloss.NewStyle().Foreground(lipgloss.Color("#D97706"))
+	// Window chrome, Winamp style.
+	styleBarEdge     = lipgloss.NewStyle().Foreground(colLeaf2)
+	styleBarTitle    = lipgloss.NewStyle().Bold(true).Foreground(colTitleFg).Background(colTitleBg)
+	styleTitleActive = lipgloss.NewStyle().Bold(true).Foreground(colTitleFg).Background(colTitleBg)
+	styleTitleIdle   = lipgloss.NewStyle().Bold(true).Foreground(colMuted).Background(colSelectedBg)
+	styleTrack       = lipgloss.NewStyle().Foreground(colText)
+	styleTime        = lipgloss.NewStyle().Foreground(colFaint)
+	styleTransport   = lipgloss.NewStyle().Foreground(colLeaf)
 )
 
 // The bar gradient runs from leaf green at the bottom to mango at the top.
