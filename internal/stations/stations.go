@@ -1,7 +1,8 @@
 // Package stations holds the live radio channels Mangoamp can tune in to.
 //
-// The channels and stream URLs mirror the cliamp radio channels, minus the
-// Omarchy channel, which is intentionally not part of Mangoamp.
+// The built-in channels and stream URLs mirror the cliamp radio channels,
+// minus the Omarchy channel. Users can add their own channels, including
+// Omarchy's, in a stations.json file next to the config.
 package stations
 
 import (
@@ -34,7 +35,12 @@ func Count() int { return len(builtin) }
 
 // BySlug looks a station up by its stable slug.
 func BySlug(slug string) (Station, bool) {
-	for _, s := range builtin {
+	return BySlugIn(builtin, slug)
+}
+
+// BySlugIn looks a station up by slug in the given line-up.
+func BySlugIn(list []Station, slug string) (Station, bool) {
+	for _, s := range list {
 		if strings.EqualFold(s.Slug, slug) {
 			return s, true
 		}
@@ -43,25 +49,32 @@ func BySlug(slug string) (Station, bool) {
 }
 
 // Resolve accepts a slug, a station name, or a 1-based station number and
-// returns the matching station.
+// returns the matching built-in station.
 func Resolve(arg string) (Station, bool) {
+	return ResolveIn(builtin, arg)
+}
+
+// ResolveIn is Resolve against an arbitrary line-up, so custom stations can
+// be picked from the command line too.
+func ResolveIn(list []Station, arg string) (Station, bool) {
 	arg = strings.TrimSpace(arg)
 	if arg == "" {
 		return Station{}, false
 	}
-	if s, ok := BySlug(arg); ok {
+	if s, ok := BySlugIn(list, arg); ok {
 		return s, true
 	}
-	if n, err := strconv.Atoi(arg); err == nil && n >= 1 && n <= len(builtin) {
-		return builtin[n-1], true
+	if n, err := strconv.Atoi(arg); err == nil && n >= 1 && n <= len(list) {
+		return list[n-1], true
 	}
-	for _, s := range builtin {
+	for _, s := range list {
 		if strings.EqualFold(s.Name, arg) {
 			return s, true
 		}
 	}
-	for _, s := range builtin {
-		if strings.Contains(strings.ToLower(s.Name), strings.ToLower(arg)) {
+	needle := strings.ToLower(arg)
+	for _, s := range list {
+		if strings.Contains(strings.ToLower(s.Name), needle) {
 			return s, true
 		}
 	}

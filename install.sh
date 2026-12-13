@@ -18,6 +18,25 @@ say() { printf '%s\n' "$*"; }
 err() { printf 'mangoamp: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# audio_hint prints the native package command for this distribution.
+audio_hint() {
+	for pm in pacman dnf apt-get zypper apk xbps-install brew pkg; do
+		have "$pm" || continue
+		case "$pm" in
+			pacman) echo "sudo pacman -S mpv" ;;
+			dnf) echo "sudo dnf install mpv" ;;
+			apt-get) echo "sudo apt install mpv" ;;
+			zypper) echo "sudo zypper install mpv" ;;
+			apk) echo "sudo apk add mpv" ;;
+			xbps-install) echo "sudo xbps-install -S mpv" ;;
+			brew) echo "brew install mpv" ;;
+			pkg) echo "sudo pkg install mpv" ;;
+		esac
+		return 0
+	done
+	return 1
+}
+
 # --- platform ---------------------------------------------------------------
 os="$(uname -s 2>/dev/null || echo unknown)"
 case "$os" in
@@ -33,7 +52,7 @@ case "$arch" in
 	x86_64 | amd64) arch=amd64 ;;
 	aarch64 | arm64) arch=arm64 ;;
 	*)
-		err "unsupported architecture '$arch'. Try: go install github.com/$REPO@latest"
+		err "unsupported architecture '$arch'. Build from source: go install github.com/$REPO@latest"
 		;;
 esac
 
@@ -110,16 +129,19 @@ case ":$PATH:" in
 	*)
 		say ""
 		say "  $dir is not on your PATH. Add it with:"
-		say "    export PATH=\"$dir:\$PATH\""
+		say "    bash/zsh:  export PATH=\"$dir:\$PATH\""
+		say "    fish:      fish_add_path \"$dir\""
 		;;
 esac
 
-if ! have mpv && ! have ffplay; then
+if ! have mpv && ! have ffplay && ! have mplayer; then
 	say ""
-	say "  Audio needs mpv or ffplay."
-	say "    Debian/Ubuntu: sudo apt install mpv"
-	say "    Fedora:        sudo dnf install mpv"
-	say "    macOS:         brew install mpv"
+	say "  Audio needs mpv, ffplay, or mplayer."
+	if hint="$(audio_hint)"; then
+		say "    $hint"
+	else
+		say "    Install one with your package manager."
+	fi
 fi
 
 say ""

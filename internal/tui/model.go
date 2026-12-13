@@ -18,7 +18,8 @@ import (
 )
 
 const (
-	tickEvery      = 110 * time.Millisecond
+	tickEvery      = 80 * time.Millisecond  // animation frame while audio plays
+	idleTick       = 480 * time.Millisecond // slow clock when nothing moves
 	noticeLifetime = 4 * time.Second
 	volumeDebounce = 450 * time.Millisecond
 )
@@ -34,21 +35,25 @@ type Options struct {
 	Config     config.Config
 	Notice     string
 	NoticeErr  bool
+	// Stations overrides the built-in line-up. Empty means stations.All().
+	Stations []stations.Station
 }
 
 // Model is the Bubble Tea application state.
 type Model struct {
-	version   string
-	all       []stations.Station
-	visible   []int
-	cursor    int
-	offset    int
-	filter    string
-	filtering bool
-	showHelp  bool
-	width     int
-	height    int
-	frame     int
+	version    string
+	all        []stations.Station
+	visible    []int
+	cursor     int
+	offset     int
+	filter     string
+	filtering  bool
+	showHelp   bool
+	width      int
+	height     int
+	frame      int
+	pauseFrame int
+	levels     []float64 // smoothed visualizer columns
 
 	cfg      config.Config
 	cfgDirty bool
@@ -98,7 +103,10 @@ type (
 // New builds the initial model.
 func New(opts Options) *Model {
 	cfg := opts.Config
-	all := stations.All()
+	all := opts.Stations
+	if len(all) == 0 {
+		all = stations.All()
+	}
 	m := &Model{
 		version:  opts.Version,
 		all:      all,
@@ -120,11 +128,11 @@ func New(opts Options) *Model {
 
 	start := 0
 	if opts.StartSlug != "" {
-		if i := stations.Index(opts.StartSlug); i >= 0 {
+		if i := lineUpIndex(all, opts.StartSlug); i >= 0 {
 			start = i
 		}
 	} else if cfg.LastStation != "" {
-		if i := stations.Index(cfg.LastStation); i >= 0 {
+		if i := lineUpIndex(all, cfg.LastStation); i >= 0 {
 			start = i
 		}
 	}
@@ -152,15 +160,24 @@ func (m *Model) Attach(p *tea.Program) { m.program = p }
 
 // Init starts the animation clock and, when requested, the first station.
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tickCmd()}
+	cmds := []tea.Cmd{tickCmd(tickEvery)}
 	if m.autoPlay {
 		cmds = append(cmds, func() tea.Msg { return playSelectedMsg{} })
 	}
 	return tea.Batch(cmds...)
 }
 
-func tickCmd() tea.Cmd {
-	return tea.Tick(tickEvery, func(t time.Time) tea.Msg { return tickMsg(t) })
+func tickCmd(d time.Duration) tea.Cmd {
+	return tea.Tick(d, func(t time.Time) tea.Msg { return tickMsg(t) })
+}
+
+// tickRate slows the clock when there is no animation to show. This keeps an
+// idle Mangoamp almost free on battery-powered machines.
+func (m *Model) tickRate() time.Duration {
+	if m.playing >= 0 && !m.paused {
+		return tickEvery
+	}
+	return idleTick
 }
 
 // Update handles keys, ticks, and messages from background workers.
@@ -177,7 +194,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.notice = ""
 			m.noticeErr = false
 		}
-		return m, tickCmd()
+		return m, tickCmd(m.tickRate())
 
 	case playSelectedMsg:
 		m.tune(m.selected(), true)
@@ -430,6 +447,8 @@ func (m *Model) tune(idx int, announce bool) {
 	m.paused = false
 	m.pausedTotal = 0
 	m.pausedAt = time.Time{}
+	m.pauseFrame = 0
+	m.levels = nil
 	m.startedAt = time.Now()
 	m.nowPlaying = ""
 	m.metaBitrate = 0
@@ -526,6 +545,7 @@ func (m *Model) togglePause() {
 		}
 		m.paused = false
 		m.pausedAt = time.Time{}
+		m.pauseFrame = 0
 		if m.runningVol != m.effectiveVolume() || !m.player.Running() {
 			m.restartAudio()
 		} else if !m.player.Resume() {
@@ -538,6 +558,7 @@ func (m *Model) togglePause() {
 	if m.player.Pause() {
 		m.paused = true
 		m.pausedAt = time.Now()
+		m.pauseFrame = m.frame
 		m.setNotice("paused · space to resume", false)
 		return
 	}
@@ -575,9 +596,6 @@ func (m *Model) randomStation() {
 	}
 	if len(candidates) == 0 {
 		candidates = pool
-	}
-	if len(candidates) == 0 {
-		return
 	}
 	next := candidates[rand.IntN(len(candidates))]
 	m.selectStation(next)
@@ -633,7 +651,17 @@ func (m *Model) toggleMute() {
 }
 
 func (m *Model) scheduleVolume() {
-	if m.playing < 0 || m.paused {
+	if m.playing < 0 {
+		return
+	}
+	vol := m.effectiveVolume()
+	// mpv takes volume changes on the live process, so the stream keeps
+	// playing instead of reconnecting for every key press.
+	if m.player.SetVolume(vol) {
+		m.runningVol = vol
+		return
+	}
+	if m.paused {
 		return
 	}
 	m.volGen++
@@ -641,6 +669,16 @@ func (m *Model) scheduleVolume() {
 	time.AfterFunc(volumeDebounce, func() {
 		m.send(volumeCommitMsg{gen: gen})
 	})
+}
+
+// lineUpIndex finds a station slug in a line-up, built-in or custom.
+func lineUpIndex(all []stations.Station, slug string) int {
+	for i, st := range all {
+		if st.Slug == slug {
+			return i
+		}
+	}
+	return -1
 }
 
 func (m *Model) effectiveVolume() int {

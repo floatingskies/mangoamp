@@ -9,8 +9,10 @@ and a marquee for the current track.
 
 It is written in Go with [Bubble Tea](https://github.com/charmbracelet/bubbletea)
 and [Lip Gloss](https://github.com/charmbracelet/lipgloss). Audio is handed to
-`mpv` or `ffplay`; track titles are read over a second connection so the
-now-playing line keeps moving even while audio is paused.
+`mpv`, `ffplay`, or `mplayer`; track titles are read over a second connection
+so the now-playing line keeps moving even while audio is paused. With `mpv`,
+volume and pause go to the running stream over a control socket, so the music
+never restarts for a volume change.
 
 ```
    ▄█████▄    MANGOAMP  v0.1.0
@@ -37,7 +39,9 @@ now-playing line keeps moving even while audio is paused.
 ```
 
 The layout adapts: side by side on wide terminals, an on-air strip above the
-list on medium ones, and a compact list-only view when space is tight.
+list on medium ones, and a compact list-only view when space is tight. The
+spectrum eases between frames, and the clock slows right down when nothing is
+playing so an idle Mangoamp uses almost no CPU.
 
 ## Install
 
@@ -61,20 +65,30 @@ MANGOAMP_INSTALL_DIR="$HOME/bin" \
 
 Mangoamp does not decode audio itself. It drives one of:
 
-- [`mpv`](https://mpv.io/) — preferred when present
-- [`ffplay`](https://ffmpeg.org/) — used as a fallback
+- [`mpv`](https://mpv.io/) — preferred; also enables live volume and pause
+- [`ffplay`](https://ffmpeg.org/) — from the ffmpeg package
+- [`mplayer`](https://mplayerhq.hu/) — a small fallback
 
 ```sh
+# Arch, Omarchy, Manjaro
+sudo pacman -S mpv
 # Debian / Ubuntu
 sudo apt install mpv
 # Fedora
 sudo dnf install mpv
+# openSUSE
+sudo zypper install mpv
+# Alpine
+sudo apk add mpv
+# Void
+sudo xbps-install -S mpv
 # macOS
 brew install mpv
 ```
 
-If neither is installed the interface still runs; it will tell you what is
-missing and let you browse the line-up.
+If none is installed the interface still runs; it will tell you what is
+missing and let you browse the line-up. Run `mangoamp --doctor` to see what
+Mangoamp finds on this machine.
 
 ### From source
 
@@ -103,6 +117,23 @@ mangoamp --version
 ```
 
 A station can be given by slug (`lofi`), name (`NCS Chill`), or number (`14`).
+Custom stations are resolved the same way.
+
+### Omarchy and other distributions
+
+The installer is a plain POSIX shell script and the binary is static, so the
+same release runs on Arch and [Omarchy](https://omarchy.org), Debian, Fedora,
+openSUSE, Alpine, Void, and macOS. Mangoamp only needs a terminal and one audio
+player. On Omarchy, `mpv` is already installed, so the installer is enough:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
+mangoamp --doctor
+```
+
+Mangoamp reads the XDG directories, follows `MANGOAMP_PLAYER`, and sends
+`SIGTERM`/`SIGHUP` to a clean exit, so it also works from a window manager
+key binding.
 
 ### Keys
 
@@ -131,7 +162,8 @@ A station can be given by slug (`lofi`), name (`NCS Chill`), or number (`14`).
 | `--station <name>` | station to select on launch |
 | `--play` | start playing as soon as Mangoamp opens |
 | `--volume <0-100>` | initial volume (otherwise remembered) |
-| `--player <mpv\|ffplay>` | force an audio backend |
+| `--player <mpv\|ffplay\|mplayer>` | force an audio backend |
+| `--doctor` | check audio, config, and stations, then exit |
 | `--version` | print the version and exit |
 
 ## Stations
@@ -156,7 +188,8 @@ Fourteen live channels, all from
 | 13 | NCS Pop | Pop |
 | 14 | NCS Chill | Chill |
 
-The Omarchy channel is intentionally not included.
+The Omarchy channel is not in the built-in list. Add it, or any other stream,
+with a `stations.json` file (see below).
 
 ## Configuration
 
@@ -167,6 +200,33 @@ $XDG_CONFIG_HOME/mangoamp/config.json   # usually ~/.config/mangoamp/config.json
 ```
 
 The file is written atomically and is safe to edit while Mangoamp is closed.
+
+### Custom stations
+
+Add your own streams in `$XDG_CONFIG_HOME/mangoamp/stations.json`. A station
+with a built-in slug replaces that station; the others are appended. Mangoamp
+shows a notice when the file has a mistake, and keeps playing with the
+built-in list.
+
+```json
+{
+  "stations": [
+    {
+      "slug": "omarchy",
+      "name": "Omarchy",
+      "genre": "Omarchy Radio",
+      "tag": "omarchy",
+      "description": "The Omarchy channel",
+      "stream": "https://radio.cliamp.stream/omarchy/stream",
+      "accent": "#7AA2F7"
+    }
+  ]
+}
+```
+
+Only `name` and an http(s) `stream` are required. Missing fields get sensible
+defaults. Custom stations work with `--list`, `--station`, the positional
+argument, the number keys, and `/` find.
 
 ## Build
 
@@ -189,7 +249,7 @@ Station streams and metadata are provided by
 project inspired by the terminal-radio genre; it is **not affiliated with
 cliamp or Omarchy**.
 
-Audio playback is delegated to `mpv` or `ffplay`.
+Audio playback is delegated to `mpv`, `ffplay`, or `mplayer`.
 
 ## License
 

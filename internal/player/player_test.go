@@ -20,19 +20,60 @@ func TestDetectRejectsUnknown(t *testing.T) {
 
 func TestArgs(t *testing.T) {
 	p := &Player{backend: "mpv"}
-	args := strings.Join(p.args("https://example.test/stream", 42), " ")
-	for _, want := range []string{"--no-video", "--volume=42", "https://example.test/stream"} {
+	args := strings.Join(p.args("https://example.test/stream", 42, "/tmp/mangoamp.sock"), " ")
+	for _, want := range []string{
+		"--no-video", "--volume=42", "--input-ipc-server=/tmp/mangoamp.sock",
+		"https://example.test/stream",
+	} {
 		if !strings.Contains(args, want) {
 			t.Errorf("mpv args missing %q: %s", want, args)
 		}
 	}
 
+	args = strings.Join(p.args("https://example.test/stream", 42, ""), " ")
+	if strings.Contains(args, "input-ipc-server") {
+		t.Errorf("mpv args should only use IPC when a socket is given: %s", args)
+	}
+
 	p = &Player{backend: "ffplay"}
-	args = strings.Join(p.args("https://example.test/stream", 7), " ")
+	args = strings.Join(p.args("https://example.test/stream", 7, ""), " ")
 	for _, want := range []string{"-nodisp", "-volume 7", "https://example.test/stream"} {
 		if !strings.Contains(args, want) {
 			t.Errorf("ffplay args missing %q: %s", want, args)
 		}
+	}
+
+	p = &Player{backend: "mplayer"}
+	args = strings.Join(p.args("https://example.test/stream", 33, ""), " ")
+	for _, want := range []string{"-vo null", "-volume 33", "https://example.test/stream"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("mplayer args missing %q: %s", want, args)
+		}
+	}
+}
+
+func TestBackendsIncludeFallbacks(t *testing.T) {
+	got := strings.Join(Backends(), " ")
+	for _, want := range []string{"mpv", "ffplay", "mplayer"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Backends missing %q: %s", want, got)
+		}
+	}
+	// The returned slice is a copy.
+	b := Backends()
+	b[0] = "mutated"
+	if Backends()[0] == "mutated" {
+		t.Error("Backends must return a copy")
+	}
+}
+
+func TestSetVolumeNeedsLiveSocket(t *testing.T) {
+	p := &Player{backend: "mpv", volume: 70}
+	if p.SetVolume(20) {
+		t.Error("SetVolume should fail without a running mpv socket")
+	}
+	if p.Volume() != 70 {
+		t.Errorf("volume changed without a live socket: %d", p.Volume())
 	}
 }
 

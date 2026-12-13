@@ -26,6 +26,9 @@ const (
 	visualizerMax  = 7
 )
 
+// levelBlocks maps an eighth-step height to a block rune.
+var levelBlocks = []rune(" ▁▂▃▄▅▆▇█")
+
 // View renders the whole application.
 func (m *Model) View() string {
 	w := max(m.width, 20)
@@ -66,8 +69,9 @@ func (m *Model) stacked() bool {
 }
 
 func (m *Model) headerView(w int) string {
+	indicator := m.headerIndicator()
 	if m.headerHeight() == 1 {
-		left := styleWordmark.Render("MANGOAMP") + styleSubtitle.Render("  ·  ripe radio")
+		left := wordmarkText + styleSubtitle.Render("  ·  ripe radio") + indicator
 		right := styleMuted.Render(fmt.Sprintf("%d stations", len(m.all)))
 		return between(left, right, w)
 	}
@@ -78,11 +82,25 @@ func (m *Model) headerView(w int) string {
 		styleArtLow.Render("   ▀█████▀"),
 	}, "\n")
 	info := strings.Join([]string{
-		styleWordmark.Render("MANGOAMP") + "  " + styleVersion.Render("v"+m.version),
-		styleSubtitle.Render(fmt.Sprintf("ripe radio · %d live stations", len(m.all))),
-		styleRule.Render(strings.Repeat("─", 32)),
+		wordmarkText + "  " + styleVersion.Render("v"+m.version),
+		styleSubtitle.Render(fmt.Sprintf("ripe radio · %d live stations", len(m.all))) + indicator,
+		ruleText,
 	}, "\n")
 	return lipgloss.JoinHorizontal(lipgloss.Top, art, "   ", info)
+}
+
+// headerIndicator shows the state of the stream in the header.
+func (m *Model) headerIndicator() string {
+	switch {
+	case m.playing < 0:
+		return ""
+	case m.paused:
+		return stylePaused.Render("   ❚❚ paused")
+	case m.visualFrame()/4%2 == 0:
+		return styleLive.Render("   ● on air")
+	default:
+		return styleLiveDim.Render("   ● on air")
+	}
 }
 
 func (m *Model) footerView(w int) string {
@@ -105,9 +123,9 @@ func (m *Model) footerView(w int) string {
 }
 
 func (m *Model) footerRight() string {
-	backend := "no player"
-	if m.player != nil && m.player.Backend() != "" {
-		backend = m.player.Backend()
+	backend := m.player.Backend()
+	if backend == "" {
+		backend = "no player"
 	}
 	vol := fmt.Sprintf("%d%%", m.volume)
 	if m.muted {
@@ -136,7 +154,7 @@ func (m *Model) statusLine(width int) string {
 		if m.bodyHeight() < 12 && m.nowPlaying != "" {
 			// In very short terminals the now-playing line lives here.
 			avail := max(10, width-24)
-			return stylePlay.Render("♪ ") + styleNow.Render(marquee(m.nowPlaying, avail, m.frame))
+			return stylePlay.Render("♪ ") + styleNow.Render(marquee(m.nowPlaying, avail, m.visualFrame()))
 		}
 		st := m.all[m.playing]
 		return styleLabel.Render("● ON AIR") + styleMuted.Render(" · "+st.Name)
@@ -300,7 +318,7 @@ func (m *Model) stationRow(st stations.Station, idx, innerW int, selected bool) 
 		nameW = innerW - 7
 	}
 	nameW = max(nameW, 1)
-	name := fitPlain(st.Name, nameW)
+	name := fit(st.Name, nameW)
 
 	genre := ""
 	if tagW > 0 {
@@ -348,7 +366,7 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 
 	if compact {
 		line2 := between(name, styleFaint.Render(st.Genre), innerW)
-		title := ""
+		var title string
 		if m.playing >= 0 {
 			label := styleLabel.Render("NOW")
 			title = label + "  " + m.nowTitle(max(innerW-lipgloss.Width(label)-2, 1))
@@ -356,7 +374,7 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 			title = styleMuted.Render("press enter or space to tune in")
 		}
 		vol := m.volumeLine(innerW)
-		last := ""
+		var last string
 		if m.playing >= 0 {
 			last = between(styleFaint.Render(st.Description), styleMuted.Render(fmtDuration(m.elapsed())), innerW)
 		} else {
@@ -372,7 +390,7 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 	title := m.nowTitle(innerW)
 
 	top := []string{status, "", name, genre}
-	desc := []string{}
+	var desc []string
 	if innerH >= descriptionMin {
 		for _, line := range wrapText(st.Description, innerW) {
 			desc = append(desc, styleFaint.Render(line))
@@ -396,9 +414,7 @@ func (m *Model) airContent(innerW, innerH int, compact bool) []string {
 	spare := max(avail-vizH, 0)
 	lines := make([]string, 0, innerH)
 	lines = append(lines, top...)
-	for i := 0; i < spare; i++ {
-		lines = append(lines, "")
-	}
+	lines = append(lines, make([]string, spare)...)
 	lines = append(lines, m.visualize(innerW, vizH, idx)...)
 	lines = append(lines, bottom...)
 	if len(lines) > innerH {
@@ -429,13 +445,18 @@ func (m *Model) airStatus(innerW int) string {
 	case m.paused:
 		badge = stylePaused.Render("❚❚ PAUSED")
 	default:
-		badge = styleLive.Render("● LIVE")
+		// A slow breath keeps the badge alive without distracting.
+		if m.visualFrame()/5%2 == 0 {
+			badge = styleLive.Render("● LIVE")
+		} else {
+			badge = styleLiveDim.Render("● LIVE")
+		}
 	}
 	right := ""
 	if m.playing >= 0 {
 		if m.metaBitrate > 0 {
 			right = fmt.Sprintf("%d kbps", m.metaBitrate)
-		} else if m.player != nil {
+		} else {
 			right = m.player.Backend()
 		}
 	}
@@ -445,7 +466,7 @@ func (m *Model) airStatus(innerW int) string {
 func (m *Model) airName(st stations.Station, idx, innerW int) string {
 	dot := styleFaint
 	if idx == m.playing {
-		dot = styleDot(st.Accent)
+		dot = lipgloss.NewStyle().Foreground(lipgloss.Color(st.Accent))
 	}
 	line := dot.Render("●") + " " + styleName.Render(strings.ToUpper(st.Name))
 	return ansi.Truncate(line, innerW, "…")
@@ -455,6 +476,7 @@ func (m *Model) nowTitle(width int) string {
 	if m.playing < 0 {
 		return styleMuted.Render("press enter or space to tune in")
 	}
+	frame := m.visualFrame()
 	text := m.nowPlaying
 	if text == "" {
 		switch {
@@ -463,10 +485,10 @@ func (m *Model) nowTitle(width int) string {
 		case m.metaUnavailable:
 			text = "live stream"
 		default:
-			text = "tuning in · waiting for track info"
+			text = spinnerFrame(frame) + " tuning in"
 		}
 	}
-	text = marquee(text, width, m.visualFrame())
+	text = marquee(text, width, frame)
 	if m.paused {
 		return styleMuted.Render(text)
 	}
@@ -479,18 +501,18 @@ func (m *Model) volumeLine(innerW int) string {
 	filled := int(math.Round(float64(effective) / 100 * float64(barW)))
 	filled = min(max(filled, 0), barW)
 
-	var bar string
-	if filled > 0 {
-		bar += styleVolFill.Render(strings.Repeat("▰", filled))
+	var bar strings.Builder
+	for i := 0; i < filled; i++ {
+		bar.WriteString(volFillRunes[i])
 	}
 	if barW-filled > 0 {
-		bar += styleVolEmpty.Render(strings.Repeat("▱", barW-filled))
+		bar.WriteString(styleVolEmpty.Render(strings.Repeat("▱", barW-filled)))
 	}
 	value := fmt.Sprintf("%d%%", m.volume)
 	if m.muted {
 		value = "muted"
 	}
-	return styleLabel.Render("VOL") + "  " + bar + "  " + styleMuted.Render(value)
+	return styleLabel.Render("VOL") + "  " + bar.String() + "  " + styleMuted.Render(value)
 }
 
 func (m *Model) tunedLine() string {
@@ -500,50 +522,42 @@ func (m *Model) tunedLine() string {
 	return styleLabel.Render("TUNED") + "  " + styleNow.Render(fmtDuration(m.elapsed()))
 }
 
+// visualize draws a mirrored spectrum. Each column eases toward its target,
+// so bars rise and fall smoothly instead of jumping between frames.
 func (m *Model) visualize(w, h, stationIdx int) []string {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
-	frame := m.visualFrame()
-	t := float64(frame) * 0.115
-	seed := float64(stationIdx+1) * 0.83
-
-	eighths := make([]int, w)
-	for i := 0; i < w; i++ {
-		x := float64(i) / float64(max(w-1, 1))
-		env := math.Pow(math.Sin(math.Pi*x), 0.65)
-		v := 0.48 +
-			0.22*math.Sin(t*1.7+float64(i)*0.55+seed) +
-			0.16*math.Sin(t*3.1+float64(i)*0.29+seed*2.2) +
-			0.10*math.Sin(t*5.3+float64(i)*0.13)
-		beat := math.Exp(-math.Mod(t, 1.45)*3.2) * 0.12
-		v = (v + beat) * (0.42 + 0.58*env)
-
-		switch {
-		case m.playing < 0:
-			v = 0
-		case m.paused:
-			v *= 0.32
+	if len(m.levels) != w {
+		m.levels = make([]float64, w)
+	}
+	targets := m.spectrum(w, stationIdx)
+	for i := range m.levels {
+		cur, dst := m.levels[i], targets[i]
+		rate := 0.38 // rise quickly
+		if dst < cur {
+			rate = 0.14 // fall gently
 		}
-		e := int(math.Round(v * float64(h) * 8))
-		eighths[i] = min(max(e, 1), h*8)
+		m.levels[i] = cur + (dst-cur)*rate
+		if m.levels[i] < 0.01 {
+			m.levels[i] = 0
+		}
 	}
 
-	blocks := []rune(" ▁▂▃▄▅▆▇█")
 	rows := make([]string, h)
 	for row := 0; row < h; row++ {
 		fromBottom := h - 1 - row
 		var b strings.Builder
 		for i := 0; i < w; i++ {
-			level := eighths[i] - fromBottom*8
+			level := int(math.Round(m.levels[i]*float64(h)*8)) - fromBottom*8
 			level = min(max(level, 0), 8)
-			b.WriteRune(blocks[level])
+			b.WriteRune(levelBlocks[level])
 		}
 		ci := 0
 		if h > 1 {
-			ci = row * (len(vizColors) - 1) / (h - 1)
+			ci = row * (len(vizRowStyles) - 1) / (h - 1)
 		}
-		style := lipgloss.NewStyle().Foreground(lipgloss.Color(vizColors[ci]))
+		style := vizRowStyles[ci]
 		if m.playing < 0 {
 			style = styleFaint
 		}
@@ -552,12 +566,46 @@ func (m *Model) visualize(w, h, stationIdx int) []string {
 	return rows
 }
 
-func (m *Model) visualFrame() int {
-	f := m.frame
-	if m.paused && !m.pausedAt.IsZero() {
-		f -= int(time.Since(m.pausedAt) / tickEvery)
+// spectrum returns the target height of every column, 0 to 1. The shape is
+// symmetric around the middle, which looks calmer than pure noise.
+func (m *Model) spectrum(w, stationIdx int) []float64 {
+	out := make([]float64, w)
+	seed := float64(stationIdx+1) * 0.83
+	if m.playing < 0 {
+		// A still, faint wave keeps the standby panel from looking empty.
+		for i := range out {
+			out[i] = 0.03 + 0.04*(1+math.Sin(float64(i)*0.7+seed))/2
+		}
+		return out
 	}
-	return max(f, 0)
+	t := float64(m.visualFrame()) * 0.08
+	half := float64(w-1) / 2
+	fade := 1.0
+	if m.paused {
+		fade = 0.2
+	}
+	for i := 0; i < w; i++ {
+		d := 0.0
+		if half > 0 {
+			d = math.Abs(float64(i)-half) / half
+		}
+		env := math.Pow(math.Cos(d*math.Pi/2), 0.9)
+		v := 0.44 +
+			0.24*math.Sin(t*1.9+float64(i)*0.42+seed) +
+			0.16*math.Sin(t*3.4-float64(i)*0.23+seed*2.2) +
+			0.09*math.Sin(t*5.7+float64(i)*0.11)
+		beat := math.Exp(-math.Mod(t, 1.6)*3.4) * 0.14
+		v = (v + beat) * (0.35 + 0.65*env) * fade
+		out[i] = min(max(v, 0), 1)
+	}
+	return out
+}
+
+func (m *Model) visualFrame() int {
+	if m.paused {
+		return m.pauseFrame
+	}
+	return m.frame
 }
 
 func (m *Model) helpView(w, h int) string {
@@ -676,17 +724,6 @@ func fit(s string, width int) string {
 	return s
 }
 
-func fitPlain(s string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	s = ansi.Truncate(s, width, "…")
-	if w := lipgloss.Width(s); w < width {
-		s += strings.Repeat(" ", width-w)
-	}
-	return s
-}
-
 func rightAlign(s string, width int) string {
 	if width <= 0 {
 		return ""
@@ -718,7 +755,7 @@ func marquee(s string, width, frame int) string {
 	loop := make([]rune, 0, len(r)+len(gap))
 	loop = append(loop, r...)
 	loop = append(loop, gap...)
-	off := (frame / 3) % len(loop)
+	off := (frame / 4) % len(loop)
 	out := make([]rune, width)
 	for i := 0; i < width; i++ {
 		out[i] = loop[(off+i)%len(loop)]

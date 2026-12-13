@@ -2,6 +2,8 @@ package stations
 
 import (
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -69,6 +71,63 @@ func TestResolve(t *testing.T) {
 		if st, ok := Resolve(in); ok {
 			t.Errorf("Resolve(%q) unexpectedly matched %q", in, st.Slug)
 		}
+	}
+}
+
+func TestLoadFileAndMerge(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	body := `{"stations":[
+		{"slug":"Omarchy Radio","name":"Omarchy","genre":"Omarchy","stream":"https://radio.omarchy.org/stream","accent":"#7AA2F7"},
+		{"slug":"lofi","name":"Lofi Deluxe","stream":"https://example.test/lofi"}
+	]}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	custom, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile: %v", err)
+	}
+	if len(custom) != 2 {
+		t.Fatalf("got %d custom stations, want 2", len(custom))
+	}
+	omarchy := custom[0]
+	if omarchy.Slug != "omarchy-radio" || omarchy.Tag != "omarchy" {
+		t.Errorf("custom station was not normalized: %+v", omarchy)
+	}
+	if custom[1].Tag == "" || custom[1].Accent == "" || custom[1].Description == "" {
+		t.Errorf("defaults were not filled in: %+v", custom[1])
+	}
+
+	lineup := Merge(custom)
+	if len(lineup) != len(builtin)+1 {
+		t.Errorf("merged line-up has %d stations, want %d", len(lineup), len(builtin)+1)
+	}
+	if st, ok := ResolveIn(lineup, "omarchy"); !ok || st.Name != "Omarchy" {
+		t.Errorf("ResolveIn(omarchy) = %+v, %v", st, ok)
+	}
+	if st, ok := ResolveIn(lineup, "15"); !ok || st.Slug != "omarchy-radio" {
+		t.Errorf("number lookup should reach custom stations: %+v, %v", st, ok)
+	}
+	if st, ok := BySlugIn(lineup, "lofi"); !ok || st.Name != "Lofi Deluxe" {
+		t.Errorf("custom entry should replace the built-in one: %+v, %v", st, ok)
+	}
+	// The built-in line-up is untouched.
+	if st, _ := Resolve("lofi"); st.Name != "Lofi" {
+		t.Errorf("Merge changed the built-in line-up: %+v", st)
+	}
+}
+
+func TestLoadFileErrors(t *testing.T) {
+	if got, err := LoadFile(filepath.Join(t.TempDir(), "missing.json")); err != nil || got != nil {
+		t.Errorf("missing file: %v, %v", got, err)
+	}
+
+	path := filepath.Join(t.TempDir(), FileName)
+	if err := os.WriteFile(path, []byte(`{"stations":[{"name":"Bad","stream":"ftp://nope"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadFile(path); err == nil {
+		t.Error("expected an error for a non-http stream")
 	}
 }
 
