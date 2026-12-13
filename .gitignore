@@ -1,0 +1,15 @@
+# Local build output
+/mangoamp
+/mangoamp.exe
+/dist/
+
+# Go tooling
+*.test
+*.out
+coverage.*
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

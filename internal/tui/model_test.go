@@ -1,0 +1,273 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"mangoamp/internal/config"
+)
+
+func testModel(t *testing.T) *Model {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	m := New(Options{
+		Version: "test",
+		Config: config.Config{
+			Volume:    70,
+			Favorites: []string{"ncs-dnb"},
+		},
+	})
+	m.width = 100
+	m.height = 30
+	return m
+}
+
+func keyRunes(s string) tea.KeyMsg {
+	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+}
+
+func TestNavigationAndSelection(t *testing.T) {
+	m := testModel(t)
+	if got := m.selected(); got != 0 {
+		t.Fatalf("initial selection = %d, want 0", got)
+	}
+	m.Update(keyRunes("j"))
+	m.Update(keyRunes("j"))
+	if got := m.selected(); got != 2 {
+		t.Errorf("after j j selection = %d, want 2", got)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	if got := m.selected(); got != 1 {
+		t.Errorf("after up selection = %d, want 1", got)
+	}
+	m.Update(keyRunes("G"))
+	if got := m.selected(); got != 13 {
+		t.Errorf("after G selection = %d, want 13", got)
+	}
+	m.Update(keyRunes("g"))
+	if got := m.selected(); got != 0 {
+		t.Errorf("after g selection = %d, want 0", got)
+	}
+}
+
+func TestFiltering(t *testing.T) {
+	m := testModel(t)
+	m.Update(keyRunes("/"))
+	if !m.filtering {
+		t.Fatal("/ should enter filter mode")
+	}
+	for _, r := range "ncs" {
+		m.Update(keyRunes(string(r)))
+	}
+	if m.filter != "ncs" {
+		t.Errorf("filter = %q, want ncs", m.filter)
+	}
+	if len(m.visible) != 8 {
+		t.Errorf("filter matched %d stations, want 8", len(m.visible))
+	}
+	if st, ok := m.selectedStation(); !ok || !strings.HasPrefix(st.Slug, "ncs") {
+		t.Errorf("selected station %+v should be an NCS channel", st)
+	}
+
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.filtering {
+		t.Error("enter should leave filter input while keeping the filter")
+	}
+	if len(m.visible) != 8 {
+		t.Error("enter should keep the filter applied")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.filter != "" || len(m.visible) != 14 {
+		t.Error("esc should clear the filter")
+	}
+
+	// Backspace and ctrl+u.
+	m.Update(keyRunes("/"))
+	for _, r := range "chi" {
+		m.Update(keyRunes(string(r)))
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	if m.filter != "ch" {
+		t.Errorf("after backspace filter = %q, want ch", m.filter)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
+	if m.filter != "" {
+		t.Errorf("after ctrl+u filter = %q, want empty", m.filter)
+	}
+}
+
+func TestFilterWithNoMatches(t *testing.T) {
+	m := testModel(t)
+	m.Update(keyRunes("/"))
+	for _, r := range "zzzz" {
+		m.Update(keyRunes(string(r)))
+	}
+	if len(m.visible) != 0 {
+		t.Fatalf("expected no matches, got %d", len(m.visible))
+	}
+	if m.selected() != -1 {
+		t.Errorf("selected = %d, want -1", m.selected())
+	}
+	view := m.View()
+	if !strings.Contains(ansi.Strip(view), "no fruit") {
+		t.Errorf("view should explain the empty filter:\n%s", ansi.Strip(view))
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if len(m.visible) != 14 {
+		t.Error("esc should restore all stations")
+	}
+}
+
+func TestFavoritePersists(t *testing.T) {
+	m := testModel(t)
+	m.Update(keyRunes("f"))
+	if !m.cfg.IsFavorite("lofi") {
+		t.Fatal("f should pick the selected station")
+	}
+	cfg, _, err := config.Load()
+	if err != nil {
+		t.Fatalf("load saved config: %v", err)
+	}
+	if !cfg.IsFavorite("lofi") {
+		t.Error("favorite was not written to disk")
+	}
+	m.Update(keyRunes("f"))
+	if m.cfg.IsFavorite("lofi") {
+		t.Error("second f should unpick the station")
+	}
+}
+
+func TestVolumeAndMute(t *testing.T) {
+	m := testModel(t)
+	m.Update(keyRunes("+"))
+	if m.volume != 75 {
+		t.Errorf("volume after + = %d, want 75", m.volume)
+	}
+	m.Update(keyRunes("-"))
+	if m.volume != 70 {
+		t.Errorf("volume after - = %d, want 70", m.volume)
+	}
+	m.Update(keyRunes("m"))
+	if !m.muted {
+		t.Error("m should mute")
+	}
+	m.Update(keyRunes("+"))
+	if m.muted {
+		t.Error("changing volume should unmute")
+	}
+}
+
+func TestHelpOverlay(t *testing.T) {
+	m := testModel(t)
+	m.Update(keyRunes("?"))
+	if !m.showHelp {
+		t.Fatal("? should show help")
+	}
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"space / enter", "tune, pause, resume", "radio.cliamp.stream", "Not affiliated"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("help missing %q", want)
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.showHelp {
+		t.Error("esc should close help")
+	}
+}
+
+func TestViewFitsTerminal(t *testing.T) {
+	sizes := []struct {
+		w, h int
+	}{
+		{120, 35}, {100, 30}, {94, 24}, {93, 24},
+		{80, 24}, {60, 20}, {48, 16}, {47, 16},
+		{30, 12}, {20, 6},
+	}
+	for _, live := range []bool{false, true} {
+		for _, paused := range []bool{false, true} {
+			for _, size := range sizes {
+				m := testModel(t)
+				m.width, m.height = size.w, size.h
+				if live {
+					m.playing = 0
+					m.startedAt = time.Now().Add(-2 * time.Minute)
+					m.nowPlaying = "The Very Long Mango Orchestra — A Song Too Long For Any Sensible Panel"
+					m.metaBitrate = 128
+					m.frame = 42
+					m.paused = paused
+					if paused {
+						m.pausedAt = time.Now()
+					}
+				}
+				view := m.View()
+				lines := strings.Split(view, "\n")
+				if len(lines) != size.h {
+					t.Fatalf("%dx%d live=%v paused=%v: rendered %d lines", size.w, size.h, live, paused, len(lines))
+				}
+				for i, line := range lines {
+					if got := ansi.StringWidth(line); got > size.w {
+						t.Fatalf("%dx%d live=%v paused=%v: line %d is %d cells wide (max %d): %q",
+							size.w, size.h, live, paused, i, got, size.w, ansi.Strip(line))
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestHelpFitsSmallTerminal(t *testing.T) {
+	for _, size := range []struct{ w, h int }{{80, 24}, {40, 12}, {20, 6}} {
+		m := testModel(t)
+		m.width, m.height = size.w, size.h
+		m.showHelp = true
+		view := m.View()
+		lines := strings.Split(view, "\n")
+		if len(lines) != size.h {
+			t.Errorf("%dx%d help rendered %d lines", size.w, size.h, len(lines))
+		}
+		for _, line := range lines {
+			if ansi.StringWidth(line) > size.w {
+				t.Errorf("%dx%d help line too wide: %q", size.w, size.h, ansi.Strip(line))
+			}
+		}
+	}
+}
+
+func TestMarqueeAndDuration(t *testing.T) {
+	if got := marquee("short", 10, 0); got != "short" {
+		t.Errorf("short marquee = %q", got)
+	}
+	a := marquee("a very long station title", 8, 0)
+	b := marquee("a very long station title", 8, 12)
+	if len([]rune(a)) != 8 || len([]rune(b)) != 8 || a == b {
+		t.Errorf("marquee should be 8 cells and animate: %q / %q", a, b)
+	}
+	cases := map[time.Duration]string{
+		0:                "00:00",
+		42 * time.Second: "00:42",
+		90 * time.Second: "01:30",
+		2*time.Hour + 3*time.Minute + 4*time.Second: "2:03:04",
+	}
+	for d, want := range cases {
+		if got := fmtDuration(d); got != want {
+			t.Errorf("fmtDuration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+func TestQuitStopsCleanly(t *testing.T) {
+	m := testModel(t)
+	m.playing = 0 // no real process was started
+	m.startedAt = time.Now()
+	m.Update(keyRunes("q"))
+	if !m.quitting {
+		t.Error("q should mark the model as quitting")
+	}
+	if m.playing != -1 {
+		t.Error("q should clear playback state")
+	}
+}
