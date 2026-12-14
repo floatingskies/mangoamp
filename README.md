@@ -38,14 +38,14 @@ never restarts for a volume change.
 ┃                                        ┃ ┃VOL  ▰▰▰▰▰▰▰▰▱▱▱▱  70%                                 ┃
 ┃                                        ┃ ┃  ◀◀  ❚❚  ■  ▶▶                                   03:20┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-┏━ PLAYLIST · LOFI · 8 ↓ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃  19:21  Philanthrope — Bloom                                                                     ┃
-┃  19:25  Aso — Seasons                                                                            ┃
-┃  19:29  L'Indécis — Soulful                                                                      ┃
-┃  19:33  Sátyr — Orchard Walk                                                                     ┃
-┃  19:37  Blue Wednesday — Perks                                                                   ┃
-┃  19:41  Kudasaibeats — Green Tea                                                                 ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┏━ PLAYLIST · LOFI · 8 ↓ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ TRACK ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  19:21  Philanthrope — Bloom                                 ┃ ┃ARTIST   Philanthrope              ┃
+┃  19:25  Aso — Seasons                                        ┃ ┃TITLE    Bloom                     ┃
+┃  19:29  L'Indécis — Soulful                                  ┃ ┃STATION  Lofi                      ┃
+┃  19:33  Sátyr — Orchard Walk                                 ┃ ┃HEARD    19:21                     ┃
+┃  19:37  Blue Wednesday — Perks                               ┃ ┃                                   ┃
+┃  19:41  Kudasaibeats — Green Tea                             ┃ ┃                                   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ● ON AIR · Lofi                                                                            mpv · 70%
 space tune/pause  tab pane  j/k move  x playlist  / find  f pick  -/+ vol  ? keys  q quit
 ```
@@ -59,6 +59,11 @@ slows right down when nothing is playing so an idle Mangoamp uses almost no CPU.
 A live stream cannot skip to the next song. What Mangoamp can do is remember
 the titles the station announces: the playlist fills as you listen, you browse
 it with `tab` and `j` `k`, and `f` picks a song you want to find again.
+
+The *TRACK* window explains the song under the cursor: artist and title, split
+apart at the dash, the station that played it, and the hour it started. On a
+narrow terminal it leaves room for the playlist and the status line keeps the
+details.
 
 ## Install
 

@@ -305,7 +305,7 @@ func (m *Model) bodyView(w, h int) string {
 		if plH <= 0 {
 			return top
 		}
-		return lipgloss.JoinVertical(lipgloss.Left, top, m.playlistPanel(w, plH))
+		return lipgloss.JoinVertical(lipgloss.Left, top, m.playlistRow(w, plH))
 
 	case m.stacked():
 		airH := min(compactAirRows, h)
@@ -319,18 +319,35 @@ func (m *Model) bodyView(w, h int) string {
 		}
 		if plH <= 0 || plH >= rest-2 {
 			if m.pane == paneTracks {
-				return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.playlistPanel(w, rest))
+				return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.playlistRow(w, rest))
 			}
 			return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.listPanel(w, rest))
 		}
 		return lipgloss.JoinVertical(lipgloss.Left,
-			m.airPanel(w, airH), m.listPanel(w, rest-plH), m.playlistPanel(w, plH))
+			m.airPanel(w, airH), m.listPanel(w, rest-plH), m.playlistRow(w, plH))
 	}
 
 	if m.pane == paneTracks {
-		return m.playlistPanel(w, h)
+		return m.playlistRow(w, h)
 	}
 	return m.listPanel(w, h)
+}
+
+// playlistRow places the playlist and the track details side by side. On a
+// narrow terminal the details give way and the status line takes over.
+func (m *Model) playlistRow(w, h int) string {
+	plW, detW := playlistSplit(w)
+	if detW < 22 {
+		return m.playlistPanel(w, h)
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top,
+		m.playlistPanel(plW, h), " ", m.trackDetailsPanel(detW, h))
+}
+
+func playlistSplit(w int) (plW, detW int) {
+	plW = max(w*62/100, 40)
+	plW = min(plW, w-23)
+	return plW, w - plW - 1
 }
 
 // playlistHeight returns the height of the playlist window, or 0 when the
@@ -531,6 +548,75 @@ func (m *Model) trackRow(e trackEntry, innerW int, selected bool) string {
 		styleTime.Render(stamp) + "  " +
 		nameStyle.Render(name) + " " +
 		starStyle.Render(star)
+}
+
+// detailLabelWidth keeps the values of the track panel in one column.
+const detailLabelWidth = 9
+
+// trackDetailsPanel explains the song under the cursor: who made it, what it
+// is called, and which station played it.
+func (m *Model) trackDetailsPanel(w, h int) string {
+	innerW := max(w-2, 1)
+	innerH := max(h-2, 1)
+	content := make([]string, 0, innerH)
+
+	if e, ok := m.selectedTrack(); ok {
+		artist, title := splitTrack(e.Title)
+		if artist == "" {
+			artist = "—"
+		}
+		artistRow := [2]string{"ARTIST", artist}
+		titleRow := [2]string{"TITLE", title}
+		stationRow := [2]string{"STATION", m.stationName(e.Station)}
+		// In a short window the title is already in the playlist row, so the
+		// station keeps its place and the title steps aside.
+		rows := [][2]string{artistRow, titleRow, stationRow}
+		if innerH < 3 {
+			rows = [][2]string{artistRow, stationRow}
+		}
+		rows = append(rows, [2]string{"HEARD", e.At.Format("15:04")})
+		if m.cfg.IsTrackFavorite(trackKey(e.Title)) {
+			rows = append(rows, [2]string{"PICKED", "★"})
+		}
+		for _, row := range rows {
+			if len(content) >= innerH {
+				break
+			}
+			if innerH < 3 && row[0] == "HEARD" {
+				continue
+			}
+			content = append(content, detailLine(row[0], row[1], innerW))
+		}
+	}
+	if len(content) == 0 {
+		content = append(content, fit(styleMuted.Render("no song picked yet"), innerW))
+	}
+	for len(content) < innerH {
+		content = append(content, "")
+	}
+
+	edge, titleStyle := styleLeafEdge, styleTitleIdle
+	if m.pane == paneTracks {
+		edge, titleStyle = styleMangoEdge, styleTitleActive
+	}
+	return drawWindow("TRACK", w, h, edge, titleStyle, content)
+}
+
+func detailLine(label, value string, width int) string {
+	avail := max(width-detailLabelWidth, 1)
+	pad := strings.Repeat(" ", max(detailLabelWidth-len(label), 0))
+	return fit(styleLabel.Render(label)+pad+styleNow.Render(ansi.Truncate(value, avail, "…")), width)
+}
+
+// stationName turns a stored slug back into the name shown in the line-up.
+func (m *Model) stationName(slug string) string {
+	if st, ok := stations.BySlugIn(m.all, slug); ok {
+		return st.Name
+	}
+	if slug == "" {
+		return "—"
+	}
+	return slug
 }
 
 func (m *Model) airPanel(w, h int) string {

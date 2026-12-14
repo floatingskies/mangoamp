@@ -207,6 +207,28 @@ func TestPlaylistFocusAndSongs(t *testing.T) {
 	}
 }
 
+func TestTrackDetails(t *testing.T) {
+	artist, title := splitTrack("Aso — Seasons")
+	if artist != "Aso" || title != "Seasons" {
+		t.Errorf("splitTrack = %q / %q", artist, title)
+	}
+	if a, tl := splitTrack("Winter Blues"); a != "" || tl != "Winter Blues" {
+		t.Errorf("title without a dash = %q / %q", a, tl)
+	}
+
+	m := testModel(t)
+	m.addTrack("ncs-dnb", "Juno - Ripe")
+	m.playing = 9
+	m.nowPlaying = "Juno - Ripe"
+	m.pane = paneTracks
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"TRACK", "ARTIST", "Juno", "TITLE", "Ripe", "STATION", "NCS Drum & Bass"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("details panel missing %q:\n%s", want, view)
+		}
+	}
+}
+
 func TestHelpOverlay(t *testing.T) {
 	m := testModel(t)
 	m.Update(keyRunes("?"))
