@@ -460,8 +460,8 @@ func (m *Model) stationRow(st stations.Station, idx, innerW int, selected bool) 
 	markerStyle := styleFaint
 	nameStyle := styleNow
 	if playing {
-		markerStyle = stylePlay
-		nameStyle = stylePlay
+		markerStyle = stationStyle(st.Accent)
+		nameStyle = stationStyle(st.Accent)
 	}
 	starStyle := styleFaint
 	if star != " " {
@@ -566,27 +566,28 @@ func (m *Model) trackDetailsPanel(w, h int) string {
 		if artist == "" {
 			artist = "—"
 		}
-		artistRow := [2]string{"ARTIST", artist}
-		titleRow := [2]string{"TITLE", title}
-		stationRow := [2]string{"STATION", m.stationName(e.Station)}
+		artistRow := detailRow{"ARTIST", artist, styleNow}
+		titleRow := detailRow{"TITLE", title, styleNow}
+		// The station keeps its own colour, the same one as in the line-up.
+		stationRow := detailRow{"STATION", m.stationName(e.Station), m.stationStyle(e.Station)}
 		// In a short window the title is already in the playlist row, so the
 		// station keeps its place and the title steps aside.
-		rows := [][2]string{artistRow, titleRow, stationRow}
+		rows := []detailRow{artistRow, titleRow, stationRow}
 		if innerH < 3 {
-			rows = [][2]string{artistRow, stationRow}
+			rows = []detailRow{artistRow, stationRow}
 		}
-		rows = append(rows, [2]string{"HEARD", e.At.Format("15:04")})
+		rows = append(rows, detailRow{"HEARD", e.At.Format("15:04"), styleNow})
 		if m.cfg.IsTrackFavorite(trackKey(e.Title)) {
-			rows = append(rows, [2]string{"PICKED", "★"})
+			rows = append(rows, detailRow{"PICKED", "★", styleStar})
 		}
 		for _, row := range rows {
 			if len(content) >= innerH {
 				break
 			}
-			if innerH < 3 && row[0] == "HEARD" {
+			if innerH < 3 && row.label == "HEARD" {
 				continue
 			}
-			content = append(content, detailLine(row[0], row[1], innerW))
+			content = append(content, detailLine(row, innerW))
 		}
 	}
 	if len(content) == 0 {
@@ -603,10 +604,27 @@ func (m *Model) trackDetailsPanel(w, h int) string {
 	return drawWindow("TRACK", w, h, edge, titleStyle, content)
 }
 
-func detailLine(label, value string, width int) string {
+// detailRow is one line of the TRACK panel: a label and its value in a colour
+// that suits the value.
+type detailRow struct {
+	label string
+	value string
+	style lipgloss.Style
+}
+
+func detailLine(row detailRow, width int) string {
 	avail := max(width-detailLabelWidth, 1)
-	pad := strings.Repeat(" ", max(detailLabelWidth-len(label), 0))
-	return fit(styleLabel.Render(label)+pad+styleNow.Render(ansi.Truncate(value, avail, "…")), width)
+	pad := strings.Repeat(" ", max(detailLabelWidth-len(row.label), 0))
+	return fit(styleLabel.Render(row.label)+pad+row.style.Render(ansi.Truncate(row.value, avail, "…")), width)
+}
+
+// stationStyle picks the colour of a station by its slug, so the TRACK panel
+// matches the line-up. Unknown slugs keep the normal text colour.
+func (m *Model) stationStyle(slug string) lipgloss.Style {
+	if st, ok := stations.BySlugIn(m.all, slug); ok {
+		return stationStyle(st.Accent)
+	}
+	return styleNow
 }
 
 // stationName turns a stored slug back into the name shown in the line-up.
@@ -735,11 +753,12 @@ func (m *Model) airStatus(innerW int) string {
 }
 
 func (m *Model) airName(st stations.Station, idx, innerW int) string {
-	dot := styleFaint
+	dot, name := styleFaint, styleName
 	if idx == m.playing {
-		dot = lipgloss.NewStyle().Foreground(lipgloss.Color(st.Accent))
+		// Each station wears its own colour, deepened for light terminals.
+		dot, name = stationStyle(st.Accent), stationStyle(st.Accent).Bold(true)
 	}
-	line := dot.Render("●") + " " + styleName.Render(strings.ToUpper(st.Name))
+	line := dot.Render("●") + " " + name.Render(strings.ToUpper(st.Name))
 	return ansi.Truncate(line, innerW, "…")
 }
 

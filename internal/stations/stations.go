@@ -1,8 +1,9 @@
 // Package stations holds the live radio channels Mangoamp can tune in to.
 //
-// The built-in channels and stream URLs mirror the cliamp radio channels,
-// minus the Omarchy channel. Users can add their own channels, including
-// Omarchy's, in a stations.json file next to the config.
+// The built-in channels come from two sources: the cliamp radio channels,
+// minus the Omarchy channel, and a wide selection of SomaFM channels.
+// Users can add their own channels, including Omarchy's, in a stations.json
+// file next to the config.
 package stations
 
 import (
@@ -95,9 +96,19 @@ func (s Station) String() string {
 	return fmt.Sprintf("%s (%s)", s.Name, s.Genre)
 }
 
-// builtin mirrors https://radio.cliamp.stream/stations as of December 2026,
-// with the Omarchy channel removed.
-var builtin = []Station{
+// builtin is the full line-up: cliamp first, then SomaFM.
+var builtin = buildLineUp()
+
+func buildLineUp() []Station {
+	out := make([]Station, 0, len(cliampLineUp)+len(somaLineUp))
+	out = append(out, cliampLineUp...)
+	out = append(out, somaLineUp...)
+	return out
+}
+
+// cliampLineUp mirrors https://radio.cliamp.stream/stations as of December
+// 2026, with the Omarchy channel removed.
+var cliampLineUp = []Station{
 	{
 		Slug:        "lofi",
 		Name:        "Lofi",
@@ -224,4 +235,85 @@ var builtin = []Station{
 		Stream:      "https://radio.cliamp.stream/ncs-chill/stream",
 		Accent:      "#C2E680",
 	},
+}
+
+// soma builds a SomaFM channel. Every channel is a 128 kbit/s MP3 stream on
+// the ice1 host, and every stream carries ICY metadata, so the now-playing
+// title arrives the same way as on the cliamp channels.
+func soma(id, slug, name, genre, tag, description, accent string) Station {
+	return Station{
+		Slug:        slug,
+		Name:        name,
+		Genre:       genre,
+		Tag:         tag,
+		Description: description,
+		Stream:      "https://ice1.somafm.com/" + id + "-128-mp3",
+		Accent:      accent,
+	}
+}
+
+// somaLineUp is a cross-section of https://somafm.com/channels: rock, folk,
+// metal, and a spread of other styles. The list follows the SomaFM channel
+// order loosely, with the louder channels first and the slow ones last.
+var somaLineUp = []Station{
+	soma("indiepop", "indie-pop", "Indie Pop", "Indie Pop · Rock", "indie",
+		"Indie pop, new and classic favourites", "#FF8FA3"),
+	soma("digitalis", "digitalis", "Digitalis", "Alt Rock", "alt",
+		"Digitally affected analog rock for the agitated heart", "#9BE564"),
+	soma("seventies", "left-coast-70s", "Left Coast 70s", "70s Album Rock", "70s",
+		"Mellow album rock from the Seventies", "#F4B942"),
+	soma("poptron", "poptron", "PopTron", "Electropop", "electro",
+		"Electropop and indie dance rock with sparkle", "#FF7AC6"),
+	soma("u80s", "underground-80s", "Underground 80s", "Synthpop · New Wave", "80s",
+		"Early 80s UK synthpop and a bit of new wave", "#7DD3FC"),
+	soma("brfm", "black-rock", "Black Rock FM", "Desert Rock", "playa",
+		"Eclectic sounds from the Black Rock Desert, year round", "#E07A5F"),
+	soma("metal", "metal-detector", "Metal Detector", "Metal", "metal",
+		"Black to doom, prog to sludge, thrash to post", "#C7CCD1"),
+	soma("doomed", "doomed", "Doomed", "Doom · Industrial", "doom",
+		"Dark industrial and ambient music for the abyss", "#B27BE0"),
+	soma("folkfwd", "folk-forward", "Folk Forward", "Indie Folk · Alt-folk", "folk",
+		"Indie folk, alt-folk and the occasional folk classics", "#C7A17A"),
+	soma("bootliquor", "boot-liquor", "Boot Liquor", "Americana Roots", "roots",
+		"Americana for cowhands, cowpokes, and cowtippers", "#D9A05B"),
+	soma("thistle", "thistle-radio", "ThistleRadio", "Celtic · Folk", "celtic",
+		"Music from Celtic roots and branches", "#8FBF6B"),
+	soma("reggae", "heavyweight-reggae", "Heavyweight Reggae", "Reggae · Ska", "reggae",
+		"Reggae, ska, and rocksteady, classic and deep", "#7FD98F"),
+	soma("7soul", "seven-inch-soul", "Seven Inch Soul", "Vintage Soul", "soul",
+		"Vintage soul tracks from the original 45 RPM vinyl", "#E8B45A"),
+	soma("sonicuniverse", "sonic-universe", "Sonic Universe", "Avant-garde Jazz", "jazz",
+		"Jazz with eclectic, avant-garde takes", "#F2A0B5"),
+	soma("n5md", "n5md", "n5MD Radio", "Post-rock · Ambient", "postrock",
+		"Emotional experiments in modern composition", "#A8C4D9"),
+	soma("groovesalad", "groove-salad", "Groove Salad", "Ambient Downtempo", "groove",
+		"A nicely chilled plate of ambient and downtempo beats", "#A8D8A0"),
+	soma("dronezone", "drone-zone", "Drone Zone", "Ambient", "drone",
+		"Atmospheric textures, served best chilled", "#9FB8D9"),
+	soma("deepspaceone", "deep-space-one", "Deep Space One", "Space Ambient", "space",
+		"Deep ambient, experimental, and space music", "#8AA9FF"),
+	soma("spacestation", "space-station", "Space Station Soma", "Electronic", "cosmic",
+		"Spaced-out ambient and mid-tempo electronics", "#7FD1E8"),
+	soma("cliqhop", "cliqhop", "cliqhop idm", "IDM", "idm",
+		"Blips and beeps backed mostly with beats", "#B0E0A8"),
+	soma("beatblender", "beat-blender", "Beat Blender", "Deep House", "deep",
+		"A late-night blend of deep house and downtempo chill", "#7FB6E8"),
+	soma("fluid", "fluid", "Fluid", "Instrumental Hiphop", "hiphop",
+		"Instrumental hiphop, future soul, and beats", "#C6A8FF"),
+	soma("thetrip", "the-trip", "The Trip", "Progressive House", "trance",
+		"Progressive house and trance, tip top tunes", "#6FCFC0"),
+	soma("dubstep", "dub-step", "Dub Step Beyond", "Dubstep · Bass", "bass",
+		"Dubstep, dub, and deep bass", "#A0B4FF"),
+	soma("defcon", "defcon-radio", "DEF CON Radio", "Hacker Electronic", "hacker",
+		"Music for hacking, the year-round DEF CON channel", "#7CF2C4"),
+	soma("vaporwaves", "vaporwaves", "Vaporwaves", "Vaporwave", "vapor",
+		"All vaporwave, all the time", "#FFB3E6"),
+	soma("bossa", "bossa-beyond", "Bossa Beyond", "Bossa Nova", "bossa",
+		"Silky, laid-back Brazilian rhythms", "#F4D06F"),
+	soma("suburbsofgoa", "suburbs-of-goa", "Suburbs of Goa", "World · Asian Beats", "desi",
+		"Desi-influenced Asian world beats and beyond", "#F0A868"),
+	soma("tikitime", "tiki-time", "Tiki Time", "Tiki · Exotica", "tiki",
+		"Classic tiki and vintage island rhythms", "#E8C07D"),
+	soma("secretagent", "secret-agent", "Secret Agent", "Spy Lounge", "spy",
+		"The soundtrack for your stylish, dangerous life", "#C9A7EB"),
 }

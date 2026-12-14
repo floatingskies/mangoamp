@@ -45,8 +45,8 @@ func TestNavigationAndSelection(t *testing.T) {
 		t.Errorf("after up selection = %d, want 1", got)
 	}
 	m.Update(keyRunes("G"))
-	if got := m.selected(); got != 13 {
-		t.Errorf("after G selection = %d, want 13", got)
+	if last := len(m.all) - 1; m.selected() != last {
+		t.Errorf("after G selection = %d, want %d", m.selected(), last)
 	}
 	m.Update(keyRunes("g"))
 	if got := m.selected(); got != 0 {
@@ -81,7 +81,7 @@ func TestFiltering(t *testing.T) {
 		t.Error("enter should keep the filter applied")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m.filter != "" || len(m.visible) != 14 {
+	if m.filter != "" || len(m.visible) != len(m.all) {
 		t.Error("esc should clear the filter")
 	}
 
@@ -97,6 +97,24 @@ func TestFiltering(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
 	if m.filter != "" {
 		t.Errorf("after ctrl+u filter = %q, want empty", m.filter)
+	}
+}
+
+// TestFindSomaFM finds one of the newer channels by its style, in a line-up
+// that is much longer than the station window.
+func TestFindSomaFM(t *testing.T) {
+	m := testModel(t)
+	m.Update(keyRunes("/"))
+	for _, r := range "folk" {
+		m.Update(keyRunes(string(r)))
+	}
+	st, ok := m.selectedStation()
+	if !ok || st.Slug != "folk-forward" {
+		t.Fatalf("find folk selected %+v, %v", st, ok)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "Folk Forward") {
+		t.Errorf("the view should show the station in the line-up:\n%s", view)
 	}
 }
 
@@ -117,7 +135,7 @@ func TestFilterWithNoMatches(t *testing.T) {
 		t.Errorf("view should explain the empty filter:\n%s", ansi.Strip(view))
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if len(m.visible) != 14 {
+	if len(m.visible) != len(m.all) {
 		t.Error("esc should restore all stations")
 	}
 }

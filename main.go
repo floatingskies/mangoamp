@@ -208,7 +208,7 @@ func printThemes(catalog theme.Catalog) {
 		current = theme.DefaultSlug
 	}
 	fmt.Printf("MANGOAMP %s · %d themes\n\n", version, len(catalog))
-	fmt.Printf("    %-16s %-18s %s\n", "THEME", "NAME", "FROM")
+	fmt.Printf("    %-16s %-18s %-22s %s\n", "THEME", "NAME", "COLOURS", "FROM")
 	for _, t := range catalog {
 		mark := " "
 		if t.Slug == current {
@@ -225,10 +225,40 @@ func printThemes(catalog theme.Catalog) {
 				from += " · desktop wallpaper"
 			}
 		}
-		fmt.Printf("  %s %-16s %-18s %s\n", mark, t.Slug, t.Name, from)
+		fmt.Printf("  %s %-16s %-18s %-22s %s\n", mark, t.Slug, t.Name, swatches(t.Slug, catalog), from)
 	}
-	fmt.Printf("\nPick one with `mangoamp --theme nord` or press t in the player.\n")
+	fmt.Printf("\nColours show the dark-terminal half: accent, deep, secondary, live, text.\n")
+	fmt.Printf("Pick one with `mangoamp --theme nord` or press t in the player.\n")
 	fmt.Printf("Add your own as JSON files in %s.\n", themesPath())
+}
+
+// swatches draws five colour blocks of a theme, so the list shows the palette
+// before a run starts. Numeric ANSI colours keep their index.
+func swatches(slug string, catalog theme.Catalog) string {
+	pal, err := catalog.Resolve(slug, nil)
+	if err != nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, pair := range []theme.Pair{pal.Accent, pal.Deep, pal.Second, pal.Live, pal.Text} {
+		b.WriteString(swatch(pair))
+	}
+	return b.String()
+}
+
+func swatch(c theme.Pair) string {
+	col := c.Dark
+	if col == "" {
+		return "  "
+	}
+	if !theme.IsHex(col) {
+		return "\x1b[38;5;" + col + "m██\x1b[0m"
+	}
+	var r, g, b int
+	if _, err := fmt.Sscanf(col, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		return "  "
+	}
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm██\x1b[0m", r, g, b)
 }
 
 func themesPath() string {
@@ -247,16 +277,17 @@ func unknownStation(arg string) {
 
 func printStations(lineup []stations.Station) {
 	fmt.Printf("MANGOAMP %s · %d live stations\n\n", version, len(lineup))
-	fmt.Printf("  #  %-16s %-24s %s\n", "STATION", "GENRE", "STREAM")
-	fmt.Printf("  ─  %-16s %-24s %s\n",
-		strings.Repeat("─", 16), strings.Repeat("─", 24), strings.Repeat("─", 6))
+	fmt.Printf("  #  %-19s %-24s %s\n", "STATION", "GENRE", "STREAM")
+	fmt.Printf("  ─  %-19s %-24s %s\n",
+		strings.Repeat("─", 19), strings.Repeat("─", 24), strings.Repeat("─", 6))
 	for i, s := range lineup {
-		fmt.Printf(" %2d  %-16s %-24s %s\n", i+1, s.Name, s.Genre, s.Stream)
+		fmt.Printf(" %2d  %-19s %-24s %s\n", i+1, s.Name, s.Genre, s.Stream)
 	}
 	if extra := len(lineup) - stations.Count(); extra > 0 {
 		fmt.Printf("\nIncludes %d custom station(s) from %s.\n", extra, customStationsPath())
 	}
-	fmt.Printf("\nStations from radio.cliamp.stream. Add your own in stations.json.\n")
+	fmt.Printf("\nStations from radio.cliamp.stream and SomaFM (somafm.com).\n")
+	fmt.Printf("Add your own in stations.json.\n")
 	fmt.Printf("Tune in directly: mangoamp lofi\n")
 }
 
@@ -324,6 +355,9 @@ func printThemeDoctor(catalog theme.Catalog, pick string) {
 	t, _ := catalog.Find(pick)
 	custom := len(catalog) - len(theme.Builtins())
 	fmt.Printf("  theme     %s (%d themes, %d from %s)\n", t.Name, len(catalog), max(custom, 0), themesPath())
+	if pal, err := catalog.Resolve(t.Slug, nil); err == nil {
+		fmt.Printf("  colours   accent %s · secondary %s (dark terminals)\n", pal.Accent.Dark, pal.Second.Dark)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

@@ -16,7 +16,7 @@ never restarts for a volume change.
 
 ```
 ┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
-  MANGOAMP  v0.2.0  ·  ripe radio · 14 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+  MANGOAMP  v0.2.0  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
 ┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
 ┃  02 Meditative                ambient  ┃ ┃                                                       ┃
@@ -196,8 +196,10 @@ key binding.
 
 ## Stations
 
-Fourteen live channels, all from
-[radio.cliamp.stream](https://radio.cliamp.stream/stations):
+Forty-four live channels. The first fourteen come from
+[radio.cliamp.stream](https://radio.cliamp.stream/stations). The rest come
+from [SomaFM](https://somafm.com), and they add rock, folk, metal, and a wide
+spread of other styles:
 
 | # | Station | Genre |
 | --- | --- | --- |
@@ -215,7 +217,38 @@ Fourteen live channels, all from
 | 12 | NCS Phonk | Phonk |
 | 13 | NCS Pop | Pop |
 | 14 | NCS Chill | Chill |
+| 15 | Indie Pop | Indie Pop · Rock |
+| 16 | Digitalis | Alt Rock |
+| 17 | Left Coast 70s | 70s Album Rock |
+| 18 | PopTron | Electropop |
+| 19 | Underground 80s | Synthpop · New Wave |
+| 20 | Black Rock FM | Desert Rock |
+| 21 | Metal Detector | Metal |
+| 22 | Doomed | Doom · Industrial |
+| 23 | Folk Forward | Indie Folk · Alt-folk |
+| 24 | Boot Liquor | Americana Roots |
+| 25 | ThistleRadio | Celtic · Folk |
+| 26 | Heavyweight Reggae | Reggae · Ska |
+| 27 | Seven Inch Soul | Vintage Soul |
+| 28 | Sonic Universe | Avant-garde Jazz |
+| 29 | n5MD Radio | Post-rock · Ambient |
+| 30 | Groove Salad | Ambient Downtempo |
+| 31 | Drone Zone | Ambient |
+| 32 | Deep Space One | Space Ambient |
+| 33 | Space Station Soma | Electronic |
+| 34 | cliqhop idm | IDM |
+| 35 | Beat Blender | Deep House |
+| 36 | Fluid | Instrumental Hiphop |
+| 37 | The Trip | Progressive House |
+| 38 | Dub Step Beyond | Dubstep · Bass |
+| 39 | DEF CON Radio | Hacker Electronic |
+| 40 | Vaporwaves | Vaporwave |
+| 41 | Bossa Beyond | Bossa Nova |
+| 42 | Suburbs of Goa | World · Asian Beats |
+| 43 | Tiki Time | Tiki · Exotica |
+| 44 | Secret Agent | Spy Lounge |
 
+`mangoamp --list` prints the same table with the stream URL of each channel.
 The Omarchy channel is not in the built-in list. Add it, or any other stream,
 with a `stations.json` file (see below).
 
@@ -282,7 +315,13 @@ run; `mangoamp --themes` lists them.
 | `tokyo-night` | Tokyo Night Day / Night |
 
 Every theme has a light and a dark half; Mangoamp picks the half that
-matches the terminal background.
+matches the terminal background. `mangoamp --themes` shows a colour swatch
+next to each name, so you can see a palette before you pick it.
+
+Each station also keeps its own accent colour. The playing station wears it
+in the line-up, on its dot, on the *ON AIR* name, and on the `STATION` line of
+the *TRACK* panel. Mangoamp deepens that hue on light terminals, so the
+station colours stay readable under every theme.
 
 ### Colours from the wallpaper
 

@@ -181,6 +181,35 @@ func hexLerp(from, to string, t float64) string {
 	return a.BlendLab(b, min(max(t, 0), 1)).Hex()
 }
 
+// stationColours caches the adaptive colour built from a station accent, so
+// the draw loop never parses the same hex twice.
+var stationColours = map[string]lipgloss.AdaptiveColor{}
+
+// stationColour turns a station's own accent into a colour that fits the
+// current theme: the plain hue on a dark terminal, and a deeper shade on a
+// light one so it stays readable on the paper palette. A station without a
+// valid hex accent falls back to the theme accent.
+func stationColour(hex string) lipgloss.AdaptiveColor {
+	if c, ok := stationColours[hex]; ok {
+		return c
+	}
+	h, err := colorful.Hex(strings.ToUpper(hex))
+	if err != nil {
+		return colMango // not cached: the fallback follows the theme
+	}
+	col := lipgloss.AdaptiveColor{
+		Light: h.BlendLab(colorful.Color{}, 0.35).Hex(),
+		Dark:  strings.ToUpper(hex),
+	}
+	stationColours[hex] = col
+	return col
+}
+
+// stationStyle is the text style of a station's own colour.
+func stationStyle(hex string) lipgloss.Style {
+	return lipgloss.NewStyle().Foreground(stationColour(hex))
+}
+
 // spinnerFrames rotate while Mangoamp waits for track info.
 var spinnerFrames = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 

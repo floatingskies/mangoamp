@@ -32,6 +32,21 @@ func themeModel(t *testing.T, cfg config.Config, fake func(pinned, known string)
 	return m
 }
 
+// TestStationColour checks that a station accent keeps its hue on a dark
+// terminal and gets a deeper shade on a light one.
+func TestStationColour(t *testing.T) {
+	col := stationColour("#c7ccd1")
+	if col.Dark != "#C7CCD1" {
+		t.Errorf("dark half = %q, want #C7CCD1", col.Dark)
+	}
+	if col.Light == col.Dark || col.Light == "" {
+		t.Errorf("light half = %q, want a deeper shade", col.Light)
+	}
+	if bad := stationColour("mango"); bad.Dark != colMango.Dark {
+		t.Errorf("bad accent = %q, want the theme accent %q", bad.Dark, colMango.Dark)
+	}
+}
+
 func TestThemeCycleRemembers(t *testing.T) {
 	m := themeModel(t, config.Config{}, nil)
 	if m.themeSlug() != theme.DefaultSlug {
