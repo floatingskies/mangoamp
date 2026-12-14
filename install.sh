@@ -4,7 +4,11 @@
 #   curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 #
 # Environment:
-#   MANGOAMP_VERSION      pin a release tag (e.g. v0.1.0)
+#   MANGOAMP_VERSION      pin a release tag (e.g. v0.2.0)
+#
+# Without MANGOAMP_VERSION the installer follows the GitHub release marked
+# "latest". Tag v* releases set that marker, so a stable v0.2.0 wins over the
+# moving development pre-release.
 #   MANGOAMP_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
 #
 # The script only downloads a prebuilt release and drops one binary in place.
