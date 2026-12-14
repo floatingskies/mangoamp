@@ -45,7 +45,9 @@ jobs:
         working-directory: .
         run: |
           if [ ! -x "$HOME/.rush-tools/bin/rush" ]; then
-            cargo install --git "$RUSH_GIT" --path rust-on-rush --root "$HOME/.rush-tools" --locked
+            # `cargo install --git` cannot take --path, so clone and build.
+            git clone --depth 1 "$RUSH_GIT" "$HOME/.rush-tools/src"
+            cargo install --path "$HOME/.rush-tools/src/rust-on-rush" --root "$HOME/.rush-tools" --locked
           fi
           echo "$HOME/.rush-tools/bin" >> "$GITHUB_PATH"
           "$HOME/.rush-tools/bin/rush" --version
