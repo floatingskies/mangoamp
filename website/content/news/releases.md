@@ -7,7 +7,7 @@ summary: "A tag publishes a stable release. Pushes to main and a weekend run pub
 
 The release workflow now runs in three cases:
 
-- **A tag** such as `v0.2.0` publishes a stable release and marks it *latest*.
+- **A tag** such as `v0.3.1` publishes a stable release and marks it *latest*.
   The one-line installer follows that marker.
 - **A push to `main`** and **a scheduled run every Saturday at 06:00 UTC**
   rebuild a single development pre-release with a moving tag, so there is

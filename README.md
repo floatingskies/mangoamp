@@ -16,7 +16,7 @@ never restarts for a volume change.
 
 ```
 ┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
-  MANGOAMP  v0.2.0  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+  MANGOAMP  v0.3.1  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
 ┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
 ┃  02 Meditative                ambient  ┃ ┃                                                       ┃
@@ -78,7 +78,7 @@ from GitHub, verifies its checksum, and drops the `mangoamp` binary in
 `~/.local/bin`. Pin a version or choose a directory with:
 
 ```sh
-MANGOAMP_VERSION=v0.2.0 \
+MANGOAMP_VERSION=v0.3.1 \
 MANGOAMP_INSTALL_DIR="$HOME/bin" \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh)"
 ```

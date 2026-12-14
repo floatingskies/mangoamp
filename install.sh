@@ -4,11 +4,12 @@
 #   curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 #
 # Environment:
-#   MANGOAMP_VERSION      pin a release tag (e.g. v0.2.0)
+#   MANGOAMP_VERSION      pin a release tag (e.g. v0.3.1)
 #
 # Without MANGOAMP_VERSION the installer follows the GitHub release marked
-# "latest". Tag v* releases set that marker, so a stable v0.2.0 wins over the
-# moving development pre-release.
+# "latest". Tag v* releases set that marker, so a stable v0.3.1 wins over the
+# moving development pre-release. If the lookup fails it uses FALLBACK_VERSION
+# below, which is the same stable release.
 #   MANGOAMP_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
 #
 # The script only downloads a prebuilt release and drops one binary in place.
@@ -17,6 +18,8 @@ set -eu
 
 REPO="floatingskies/mangoamp"
 BIN="mangoamp"
+# Used only when the "latest" lookup fails, so the installer still gets v0.3.1.
+FALLBACK_VERSION="v0.3.1"
 
 say() { printf '%s\n' "$*"; }
 err() { printf 'mangoamp: %s\n' "$*" >&2; exit 1; }
@@ -75,6 +78,7 @@ if [ -z "$version" ] && have curl; then
 	version="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
 		"https://github.com/$REPO/releases/latest" 2>/dev/null | sed 's#.*/tag/##')"
 fi
+[ -n "$version" ] || version="$FALLBACK_VERSION"
 if [ -n "${version#*}" ] && [ -n "$(printf '%s' "$version" | tr -d '[:space:]')" ]; then
 	case "$version" in
 		v*) ;;
