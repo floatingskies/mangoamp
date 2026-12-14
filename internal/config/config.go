@@ -1,5 +1,6 @@
 // Package config persists the small amount of state Mangoamp remembers:
-// picked stations and songs, the last tuned station, volume, and mute.
+// picked stations and songs, the last tuned station, volume, mute, and the
+// colour theme.
 package config
 
 import (
@@ -26,6 +27,10 @@ type Config struct {
 	LastStation    string   `json:"last_station,omitempty"`
 	Volume         int      `json:"volume"`
 	Muted          bool     `json:"muted,omitempty"`
+	// Theme is the slug of the colour theme: a built-in preset such as
+	// "mango", "nord", or "wallpaper", or a file in the themes folder.
+	// Empty means the default.
+	Theme string `json:"theme,omitempty"`
 }
 
 // Default returns the config used on first launch.

@@ -176,6 +176,7 @@ key binding.
 | `f` | pick a channel (✦) or a song (★) |
 | `-` `+` | volume down / up |
 | `m` | mute |
+| `t` / `T` | next / previous colour theme |
 | `?` | show keys |
 | `q` | quit |
 
@@ -188,6 +189,8 @@ key binding.
 | `--play` | start playing as soon as Mangoamp opens |
 | `--volume <0-100>` | initial volume (otherwise remembered) |
 | `--player <mpv\|ffplay\|mplayer>` | force an audio backend |
+| `--theme <name>` | colour theme for this run (`wallpaper`, `nord`, a file theme...) |
+| `--themes` | list the colour themes and exit |
 | `--doctor` | check audio, config, and stations, then exit |
 | `--version` | print the version and exit |
 
@@ -218,7 +221,7 @@ with a `stations.json` file (see below).
 
 ## Configuration
 
-Favourites, the last station, volume, and mute are stored as JSON at:
+Favourites, the last station, volume, mute, and the theme are stored as JSON at:
 
 ```
 $XDG_CONFIG_HOME/mangoamp/config.json   # usually ~/.config/mangoamp/config.json
@@ -261,6 +264,103 @@ built-in list.
 Only `name` and an http(s) `stream` are required. Missing fields get sensible
 defaults. Custom stations work with `--list`, `--station`, the positional
 argument, the number keys, and `/` find.
+
+## Themes
+
+Press `t` to cycle the colour themes (`T` goes back). The choice is saved in
+`config.json`. `--theme <name>` or `MANGOAMP_THEME` picks one for a single
+run; `mangoamp --themes` lists them.
+
+| Theme | Colours |
+| --- | --- |
+| `mango` | the original ripe-mango palette (default) |
+| `wallpaper` | taken from your desktop background |
+| `terminal` | the terminal's own 16 ANSI colours, so it follows Omarchy, pywal, wallust... |
+| `catppuccin` | Latte on light terminals, Mocha on dark ones |
+| `gruvbox` | Gruvbox light / dark |
+| `nord` | Nord |
+| `tokyo-night` | Tokyo Night Day / Night |
+
+Every theme has a light and a dark half; Mangoamp picks the half that
+matches the terminal background.
+
+### Colours from the wallpaper
+
+The `wallpaper` theme finds the dominant colours of your background
+(k-means in CIE Lab) and builds a full palette from them. The hues come from
+the picture; the lightness of every role is fixed, so text stays readable
+whether the wallpaper is a night sky or a white beach.
+
+Mangoamp looks for the wallpaper in this order:
+
+1. `MANGOAMP_WALLPAPER=/path/to/image`
+2. Omarchy (`~/.config/omarchy/current/background`)
+3. `swww`, `hyprpaper`, pywal/wallust (`~/.cache/wal/wal`)
+4. GNOME, Cinnamon, Budgie (`gsettings`), KDE Plasma, XFCE
+5. `feh` (`~/.fehbg`) and `nitrogen`
+6. macOS (`osascript`) and Windows (registry)
+
+The running desktop (`XDG_CURRENT_DESKTOP`) is asked first, so a stale
+`~/.fehbg` cannot win over the picture GNOME or Plasma is showing.
+
+PNG, JPEG, and GIF are read directly. WebP, AVIF, HEIC, JPEG XL, and other
+formats work when `ffmpeg` or ImageMagick is installed. The palette is cached
+in `$XDG_CACHE_HOME/mangoamp/wallpaper.json`, so the next launch is instant,
+and the wallpaper is checked every 30 seconds: change it (or switch Omarchy
+theme) and Mangoamp repaints itself. `mangoamp --doctor` shows which picture
+was found and the colours taken from it.
+
+### Your own themes
+
+Drop JSON files in `$XDG_CONFIG_HOME/mangoamp/themes/`. The file name is the
+theme name, and the theme joins the `t` cycle. A theme extends another one
+and changes only the colours it names:
+
+```json
+{
+  "name": "Night Orchard",
+  "extends": "nord",
+  "colors": {
+    "accent": "#7AA2F7",
+    "text": { "light": "#1A1B26", "dark": "#C0CAF5" },
+    "selected_bg": "8"
+  },
+  "viz": ["#F7768E", "#FF9E64", "#E0AF68", "#9ECE6A", "#73DACA"]
+}
+```
+
+A colour is `"#RRGGBB"`, `"#RGB"`, an ANSI number `"0"`-`"255"`, `""` for
+the terminal default, or a `{"light", "dark"}` pair. The roles are:
+
+| Role | Paints |
+| --- | --- |
+| `accent` | station names, keys, play controls |
+| `accent_deep` | paused state, warm edges |
+| `secondary` | labels, transport |
+| `border` | window frames |
+| `muted` | secondary text |
+| `faint` | hints, empty bars |
+| `text` | song titles |
+| `live` | the LIVE badge and errors |
+| `selected_bg` / `selected_fg` | the cursor row |
+| `title_bg` / `title_fg` | the title strip of the focused window |
+
+`viz` is the spectrum, top to bottom, with 2 to 12 colours.
+
+Wallpaper colours mix with your own: extend `wallpaper` to keep some roles
+fixed, or pin a picture instead of the desktop one:
+
+```json
+{
+  "name": "Orchard Photo",
+  "wallpaper": "~/Pictures/orchard.jpg",
+  "colors": { "text": "#FFFFFF" }
+}
+```
+
+A file named after a built-in theme (`mango.json`, `wallpaper.json`...)
+adjusts that theme instead of adding a new one. A file with a mistake is
+reported and skipped; the other themes still load.
 
 ## Build
 
