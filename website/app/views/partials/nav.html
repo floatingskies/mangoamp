@@ -1,0 +1,11 @@
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="{{ url('/') }}"><span class="brand-mark">🥭</span> Mangoamp</a>
+    <nav class="site-nav">
+      {% for entry in nav %}
+      <a href="{{ url(entry.path) }}"{% if entry.active %} class="active" aria-current="page"{% endif %}>{{ entry.title }}</a>
+      {% endfor %}
+      <a class="ghost-link" href="https://github.com/floatingskies/mangoamp">GitHub ↗</a>
+    </nav>
+  </div>
+</header>

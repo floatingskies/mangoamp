@@ -1,0 +1,43 @@
+# Route table for the Mangoamp site.
+#
+# base_url is the path where the site is published:
+#   "/"           local preview
+#   "/mangoamp"   GitHub Pages project site
+#
+# The deploy workflow passes --base-url, so this value only matters for preview.
+base_url = "/"
+title = "Mangoamp"
+description = "Ripe radio for the terminal: 44 live stations, Winamp-style playlist, colour themes, and a one-line install."
+lang = "en"
+
+# Absolute address of the published site. `build` writes sitemap.xml and
+# robots.txt from it.
+url = "https://floatingskies.github.io/mangoamp"
+
+[[routes]]
+path = "/"
+controller = "home"
+title = "Home"
+nav = true
+
+[[routes]]
+path = "/stations"
+controller = "stations"
+title = "Stations"
+nav = true
+
+[[routes]]
+path = "/news"
+controller = "news_index"
+title = "News"
+nav = true
+
+[[routes]]
+path = "/news/:slug"
+controller = "news_show"
+
+[[routes]]
+path = "/install"
+controller = "install"
+title = "Install"
+nav = true

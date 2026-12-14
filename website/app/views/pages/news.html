@@ -1,0 +1,21 @@
+{% extends "layouts/application.html" %}
+
+{% block content %}
+  <section class="hero small">
+    <p class="eyebrow">News</p>
+    <h1>Everything new in Mangoamp</h1>
+    <p class="lead">Release notes for the stations, the interface, and the small things that make the radio nicer to keep open.</p>
+  </section>
+
+  <ul class="news-list wide">
+    {% for post in items %}
+    <li>
+      {% if post.date %}<time datetime="{{ post.date }}">{{ post.date }}</time>{% endif %}
+      <a href="{{ url(post.url) }}">{{ post.title }}</a>
+      {% if post.summary %}<p class="summary">{{ post.summary }}</p>{% endif %}
+    </li>
+    {% else %}
+    <li>No news yet.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

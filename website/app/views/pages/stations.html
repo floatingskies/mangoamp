@@ -1,0 +1,128 @@
+{% extends "layouts/application.html" %}
+
+{% block content %}
+  <section class="hero small">
+    <p class="eyebrow">Line-up</p>
+    <h1>44 live stations</h1>
+    <p class="lead">
+      Every channel runs around the clock. The first fourteen come from
+      <a href="https://radio.cliamp.stream/stations">radio.cliamp.stream</a>; the
+      rest come from <a href="https://somafm.com">SomaFM</a>. Press
+      <code>/</code> and type a style to find one fast, or start with
+      <code>mangoamp folk-forward</code>.
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Cliamp channels</h2>
+    <p class="muted">The original line-up: lofi, synths, trackers, and the NCS family.</p>
+    <table class="stations">
+      <thead>
+        <tr><th>#</th><th></th><th>Station</th><th>Genre</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td><span class="dot" style="--dot:#BDA6FF"></span></td><td>Lofi</td><td>Lo-fi · Chillhop</td></tr>
+        <tr><td>2</td><td><span class="dot" style="--dot:#F7B9BD"></span></td><td>Meditative</td><td>Meditative Ambient</td></tr>
+        <tr><td>3</td><td><span class="dot" style="--dot:#F4A3E5"></span></td><td>Synthwave</td><td>Retrowave</td></tr>
+        <tr><td>4</td><td><span class="dot" style="--dot:#75DCFF"></span></td><td>EDM</td><td>Electronic</td></tr>
+        <tr><td>5</td><td><span class="dot" style="--dot:#B1E777"></span></td><td>Chiptunes</td><td>8-bit</td></tr>
+        <tr><td>6</td><td><span class="dot" style="--dot:#FFB97A"></span></td><td>Amiga</td><td>MOD · Tracker</td></tr>
+        <tr><td>7</td><td><span class="dot" style="--dot:#FD90A8"></span></td><td>NCS</td><td>NoCopyrightSounds</td></tr>
+        <tr><td>8</td><td><span class="dot" style="--dot:#7FE4CC"></span></td><td>NCS House</td><td>House</td></tr>
+        <tr><td>9</td><td><span class="dot" style="--dot:#AD9AFF"></span></td><td>NCS Dubstep</td><td>Dubstep</td></tr>
+        <tr><td>10</td><td><span class="dot" style="--dot:#A0E797"></span></td><td>NCS Drum &amp; Bass</td><td>Drum &amp; Bass</td></tr>
+        <tr><td>11</td><td><span class="dot" style="--dot:#F7C674"></span></td><td>NCS Trap</td><td>Trap</td></tr>
+        <tr><td>12</td><td><span class="dot" style="--dot:#FF8FBF"></span></td><td>NCS Phonk</td><td>Phonk</td></tr>
+        <tr><td>13</td><td><span class="dot" style="--dot:#82DBFF"></span></td><td>NCS Pop</td><td>Pop</td></tr>
+        <tr><td>14</td><td><span class="dot" style="--dot:#C2E680"></span></td><td>NCS Chill</td><td>Chill</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Rock</h2>
+    <table class="stations">
+      <thead><tr><th>#</th><th></th><th>Station</th><th>Genre</th><th>Slug</th></tr></thead>
+      <tbody>
+        <tr><td>15</td><td><span class="dot" style="--dot:#FF8FA3"></span></td><td>Indie Pop</td><td>Indie Pop · Rock</td><td><code>indie-pop</code></td></tr>
+        <tr><td>16</td><td><span class="dot" style="--dot:#9BE564"></span></td><td>Digitalis</td><td>Alt Rock</td><td><code>digitalis</code></td></tr>
+        <tr><td>17</td><td><span class="dot" style="--dot:#F4B942"></span></td><td>Left Coast 70s</td><td>70s Album Rock</td><td><code>left-coast-70s</code></td></tr>
+        <tr><td>18</td><td><span class="dot" style="--dot:#FF7AC6"></span></td><td>PopTron</td><td>Electropop</td><td><code>poptron</code></td></tr>
+        <tr><td>19</td><td><span class="dot" style="--dot:#7DD3FC"></span></td><td>Underground 80s</td><td>Synthpop · New Wave</td><td><code>underground-80s</code></td></tr>
+        <tr><td>20</td><td><span class="dot" style="--dot:#E07A5F"></span></td><td>Black Rock FM</td><td>Desert Rock</td><td><code>black-rock</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Folk, roots, and the world</h2>
+    <table class="stations">
+      <thead><tr><th>#</th><th></th><th>Station</th><th>Genre</th><th>Slug</th></tr></thead>
+      <tbody>
+        <tr><td>23</td><td><span class="dot" style="--dot:#C7A17A"></span></td><td>Folk Forward</td><td>Indie Folk · Alt-folk</td><td><code>folk-forward</code></td></tr>
+        <tr><td>24</td><td><span class="dot" style="--dot:#D9A05B"></span></td><td>Boot Liquor</td><td>Americana Roots</td><td><code>boot-liquor</code></td></tr>
+        <tr><td>25</td><td><span class="dot" style="--dot:#8FBF6B"></span></td><td>ThistleRadio</td><td>Celtic · Folk</td><td><code>thistle-radio</code></td></tr>
+        <tr><td>26</td><td><span class="dot" style="--dot:#7FD98F"></span></td><td>Heavyweight Reggae</td><td>Reggae · Ska</td><td><code>heavyweight-reggae</code></td></tr>
+        <tr><td>41</td><td><span class="dot" style="--dot:#F4D06F"></span></td><td>Bossa Beyond</td><td>Bossa Nova</td><td><code>bossa-beyond</code></td></tr>
+        <tr><td>42</td><td><span class="dot" style="--dot:#F0A868"></span></td><td>Suburbs of Goa</td><td>World · Asian Beats</td><td><code>suburbs-of-goa</code></td></tr>
+        <tr><td>43</td><td><span class="dot" style="--dot:#E8C07D"></span></td><td>Tiki Time</td><td>Tiki · Exotica</td><td><code>tiki-time</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Metal and heavier</h2>
+    <table class="stations">
+      <thead><tr><th>#</th><th></th><th>Station</th><th>Genre</th><th>Slug</th></tr></thead>
+      <tbody>
+        <tr><td>21</td><td><span class="dot" style="--dot:#C7CCD1"></span></td><td>Metal Detector</td><td>Metal</td><td><code>metal-detector</code></td></tr>
+        <tr><td>22</td><td><span class="dot" style="--dot:#B27BE0"></span></td><td>Doomed</td><td>Doom · Industrial</td><td><code>doomed</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Electronic, ambient, and late-night rooms</h2>
+    <table class="stations">
+      <thead><tr><th>#</th><th></th><th>Station</th><th>Genre</th><th>Slug</th></tr></thead>
+      <tbody>
+        <tr><td>27</td><td><span class="dot" style="--dot:#E8B45A"></span></td><td>Seven Inch Soul</td><td>Vintage Soul</td><td><code>seven-inch-soul</code></td></tr>
+        <tr><td>28</td><td><span class="dot" style="--dot:#F2A0B5"></span></td><td>Sonic Universe</td><td>Avant-garde Jazz</td><td><code>sonic-universe</code></td></tr>
+        <tr><td>29</td><td><span class="dot" style="--dot:#A8C4D9"></span></td><td>n5MD Radio</td><td>Post-rock · Ambient</td><td><code>n5md</code></td></tr>
+        <tr><td>30</td><td><span class="dot" style="--dot:#A8D8A0"></span></td><td>Groove Salad</td><td>Ambient Downtempo</td><td><code>groove-salad</code></td></tr>
+        <tr><td>31</td><td><span class="dot" style="--dot:#9FB8D9"></span></td><td>Drone Zone</td><td>Ambient</td><td><code>drone-zone</code></td></tr>
+        <tr><td>32</td><td><span class="dot" style="--dot:#8AA9FF"></span></td><td>Deep Space One</td><td>Space Ambient</td><td><code>deep-space-one</code></td></tr>
+        <tr><td>33</td><td><span class="dot" style="--dot:#7FD1E8"></span></td><td>Space Station Soma</td><td>Electronic</td><td><code>space-station</code></td></tr>
+        <tr><td>34</td><td><span class="dot" style="--dot:#B0E0A8"></span></td><td>cliqhop idm</td><td>IDM</td><td><code>cliqhop</code></td></tr>
+        <tr><td>35</td><td><span class="dot" style="--dot:#7FB6E8"></span></td><td>Beat Blender</td><td>Deep House</td><td><code>beat-blender</code></td></tr>
+        <tr><td>36</td><td><span class="dot" style="--dot:#C6A8FF"></span></td><td>Fluid</td><td>Instrumental Hiphop</td><td><code>fluid</code></td></tr>
+        <tr><td>37</td><td><span class="dot" style="--dot:#6FCFC0"></span></td><td>The Trip</td><td>Progressive House</td><td><code>the-trip</code></td></tr>
+        <tr><td>38</td><td><span class="dot" style="--dot:#A0B4FF"></span></td><td>Dub Step Beyond</td><td>Dubstep · Bass</td><td><code>dub-step</code></td></tr>
+        <tr><td>39</td><td><span class="dot" style="--dot:#7CF2C4"></span></td><td>DEF CON Radio</td><td>Hacker Electronic</td><td><code>defcon-radio</code></td></tr>
+        <tr><td>40</td><td><span class="dot" style="--dot:#FFB3E6"></span></td><td>Vaporwaves</td><td>Vaporwave</td><td><code>vaporwaves</code></td></tr>
+        <tr><td>44</td><td><span class="dot" style="--dot:#C9A7EB"></span></td><td>Secret Agent</td><td>Spy Lounge</td><td><code>secret-agent</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section note-box">
+    <h2>Bring your own</h2>
+    <p>
+      Any Icecast or SHOUTcast stream works. Put it in
+      <code>~/.config/mangoamp/stations.json</code>, or replace a built-in
+      channel by reusing its slug. Mangoamp shows a notice when the file has a
+      mistake and keeps playing with the built-in list.
+    </p>
+    <pre class="code"><code>{
+  "stations": [
+    {
+      "slug": "omarchy",
+      "name": "Omarchy",
+      "genre": "Omarchy Radio",
+      "stream": "https://radio.cliamp.stream/omarchy/stream",
+      "accent": "#7AA2F7"
+    }
+  ]
+}</code></pre>
+  </section>
+{% endblock %}

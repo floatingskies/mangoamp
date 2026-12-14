@@ -1,0 +1,87 @@
+{% extends "layouts/application.html" %}
+
+{% block content %}
+  <section class="hero small">
+    <p class="eyebrow">Install</p>
+    <h1>One line, then music</h1>
+    <p class="lead">The installer reads your OS and architecture, downloads the release, verifies the checksum, and drops one binary in place. It needs no root.</p>
+  </section>
+
+  <section class="section">
+    <h2>Install</h2>
+    <pre class="code"><code>curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
+mangoamp --doctor</code></pre>
+    <p>
+      Pin a release or choose a directory:
+    </p>
+    <pre class="code"><code>MANGOAMP_VERSION=v0.2.0 \
+MANGOAMP_INSTALL_DIR="$HOME/bin" \
+  sh -c "$(curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh)"</code></pre>
+  </section>
+
+  <section class="section">
+    <h2>Audio</h2>
+    <p>Mangoamp does not decode audio itself. It drives one of these:</p>
+    <ul class="list">
+      <li><a href="https://mpv.io/">mpv</a> — preferred; also gives live volume and pause.</li>
+      <li><a href="https://ffmpeg.org/">ffplay</a> — from the ffmpeg package.</li>
+      <li><a href="https://mplayerhq.hu/">mplayer</a> — a small fallback.</li>
+    </ul>
+    <pre class="code"><code># Arch, Omarchy, Manjaro
+sudo pacman -S mpv
+# Debian / Ubuntu
+sudo apt install mpv
+# Fedora
+sudo dnf install mpv
+# openSUSE
+sudo zypper install mpv
+# Alpine
+sudo apk add mpv
+# macOS
+brew install mpv</code></pre>
+    <p class="muted">On Omarchy, <code>mpv</code> is already there, so the installer is enough. <code>mangoamp --doctor</code> shows what Mangoamp finds.</p>
+  </section>
+
+  <section class="section">
+    <h2>From source</h2>
+    <pre class="code"><code>go install github.com/floatingskies/mangoamp@latest</code></pre>
+    <p class="muted">Requires Go 1.24 or newer. Or clone the repository and run <code>make run</code>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Releases</h2>
+    <p>
+      A tag such as <code>v0.2.0</code> publishes a stable release marked
+      <em>latest</em>. Pushes to <code>main</code> and a run every Saturday
+      rebuild a development pre-release, so you can try new work without
+      waiting.
+    </p>
+    <p class="actions">
+      <a class="button" href="https://github.com/floatingskies/mangoamp/releases">See the releases</a>
+      <a class="button ghost" href="https://github.com/floatingskies/mangoamp">Browse the code</a>
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Keys</h2>
+    <table class="keys">
+      <tbody>
+        <tr><td><code>space</code> / <code>enter</code></td><td>tune in, pause, resume</td></tr>
+        <tr><td><code>s</code></td><td>stop the stream</td></tr>
+        <tr><td><code>tab</code></td><td>move the keys between channels and playlist</td></tr>
+        <tr><td><code>j</code> <code>k</code> / arrows</td><td>move in the focused window</td></tr>
+        <tr><td><code>x</code></td><td>grow or shrink the playlist</td></tr>
+        <tr><td><code>1</code>–<code>9</code></td><td>tune the nth channel at once</td></tr>
+        <tr><td><code>[</code> <code>]</code></td><td>previous / next station</td></tr>
+        <tr><td><code>r</code></td><td>surprise me</td></tr>
+        <tr><td><code>/</code></td><td>find by name, genre, or word</td></tr>
+        <tr><td><code>f</code></td><td>pick a channel (✦) or a song (★)</td></tr>
+        <tr><td><code>-</code> <code>+</code></td><td>volume down / up</td></tr>
+        <tr><td><code>m</code></td><td>mute</td></tr>
+        <tr><td><code>t</code> <code>T</code></td><td>next / previous colour theme</td></tr>
+        <tr><td><code>?</code></td><td>show keys</td></tr>
+        <tr><td><code>q</code></td><td>quit</td></tr>
+      </tbody>
+    </table>
+  </section>
+{% endblock %}

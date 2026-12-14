@@ -1,0 +1,23 @@
+{% extends "layouts/application.html" %}
+
+{% block content %}
+  <article class="post">
+    <p class="back"><a href="{{ url('/news') }}">← All news</a></p>
+    <h1>{{ item.title }}</h1>
+    <p class="meta">
+      {% if item.date %}<time datetime="{{ item.date }}">{{ item.date }}</time>{% endif %}
+      {% if item.tags %}
+      <span class="tags">
+        {% for tag in item.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
+      </span>
+      {% endif %}
+    </p>
+    <div class="prose">
+      {{ content_html | safe }}
+    </div>
+    <p class="actions after">
+      <a class="button" href="{{ url('/install') }}">Get Mangoamp</a>
+      <a class="button ghost" href="{{ url('/stations') }}">See the line-up</a>
+    </p>
+  </article>
+{% endblock %}

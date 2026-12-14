@@ -1,0 +1,143 @@
+{% extends "layouts/application.html" %}
+
+{% block content %}
+  <section class="hero">
+    <p class="eyebrow">Radio for the terminal</p>
+    <h1>Ripe radio, straight from your shell.</h1>
+    <p class="lead">
+      Mangoamp is a small, always-on radio player for the terminal. It streams
+      <strong>44 live stations</strong> — rock, folk, metal, lofi, jazz, ambient, and
+      more — and paints a Winamp-style orchard around them: a station list, an
+      <em>ON AIR</em> display, a dancing spectrum, a playlist, and a panel that
+      explains the song you are hearing.
+    </p>
+    <p class="actions">
+      <a class="button" href="#install">Install in one line</a>
+      <a class="button ghost" href="{{ url('/stations') }}">See all 44 stations</a>
+    </p>
+    <p class="meta-line">Linux · macOS · Windows · static binary · no login · no account</p>
+  </section>
+
+  <section class="terminal-wrap">
+    <pre class="tui" aria-label="Mangoamp running in a terminal">┏━[ <b class="tui-mango">MANGOAMP</b> ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ <b class="tui-live">● LIVE</b> 128kbps ━┓
+  <b class="tui-mango">MANGOAMP</b>  v0.2.0  ·  ripe radio · 44 stations   <b class="tui-mango">♪</b> Gregory Alan Isakov - O' City…
+┏━ CHANNELS · 44 ↑↓ ━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃<b class="tui-mango">● 23</b> Folk Forward               folk┃ ┃<b class="tui-live">● LIVE</b>                            128 kbps┃
+┃  22 Doomed                     doom┃ ┃                                          ┃
+┃  21 Metal Detector            metal┃ ┃                                          ┃
+┃  20 Black Rock FM             playa┃ ┃<b class="tui-folk">● FOLK FORWARD</b>                            ┃
+┃  19 Underground 80s             80s┃ ┃  Indie Folk · Alt-folk                   ┃
+┃  18 PopTron                 electro┃ ┃                                          ┃
+┃  17 Left Coast 70s              70s┃ ┃<b class="tui-label">NOW PLAYING</b>                               ┃
+┃  16 Digitalis                   alt┃ ┃Gregory Alan Isakov - O' City Lights      ┃
+┃  15 Indie Pop                 indie┃ ┃                                          ┃
+┃  14 NCS Chill                 chill┃ ┃         ▂▅▆▆▄▂     ▂████████▅    ▅█████▄ ┃
+┃  13 NCS Pop                     pop┃ ┃▁       ▂▅██████████████████████▆█████████┃
+┃  12 NCS Phonk                 phonk┃ ┃██▇▆▆▇████████████████████████████████████┃
+┃  11 NCS Trap                   trap┃ ┃                                          ┃
+┃  10 NCS Drum &amp; Bass             dnb┃ ┃VOL  ▰▰▰▰▰▰▰▰▱▱▱▱  70%                    ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+┏━ PLAYLIST · FOLK FORWARD · 3 ━━━━━━┓ ┏━ TRACK ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃<b class="tui-mango">♪</b> 10:44  Gregory Alan Isakov - O' C…┃ ┃<b class="tui-label">ARTIST</b>   Gregory Alan Isakov              ┃
+┃  10:41  The Tallest Man on Earth…  ┃ ┃<b class="tui-label">TITLE</b>    O' City Lights                   ┃
+┃  10:37  First Aid Kit - Emmylou    ┃ ┃<b class="tui-label">STATION</b>  <b class="tui-folk">Folk Forward</b>                     ┃
+┃  10:33  Iron &amp; Wine - Naked As We… ┃ ┃<b class="tui-label">HEARD</b>    10:44                            ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+● ON AIR · Folk Forward                                              mpv · 70%
+space tune  tab pane  j/k move  x playlist  t theme  ? keys  q quit</pre>
+  </section>
+
+  <section class="section">
+    <h2>What is new</h2>
+    <ul class="news-list">
+      {% for post in items %}
+      <li>
+        {% if post.date %}<time datetime="{{ post.date }}">{{ post.date }}</time>{% endif %}
+        <a href="{{ url(post.url) }}">{{ post.title }}</a>
+        {% if post.summary %}<p class="summary">{{ post.summary }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="more"><a href="{{ url('/news') }}">All news →</a></p>
+  </section>
+
+  <section class="section">
+    <h2>Why people keep it open</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>44 live stations</h3>
+        <p>Rock, folk, metal, lofi, jazz, ambient, reggae, Celtic, vaporwave, tiki. Fourteen channels from cliamp and thirty from SomaFM, ready on the first run.</p>
+      </article>
+      <article class="card">
+        <h3>A real playlist</h3>
+        <p>Titles land in the playlist as the radio announces them. Each station keeps its own list, saved in <code>playlist.json</code>, so the songs are still there after a restart.</p>
+      </article>
+      <article class="card">
+        <h3>Colour themes</h3>
+        <p>Seven presets, <code>t</code> to cycle, and your own themes as small JSON files. <code>--theme wallpaper</code> builds a palette from your desktop background.</p>
+      </article>
+      <article class="card">
+        <h3>Each station, its own colour</h3>
+        <p>The playing station wears its accent in the list, on its dot, on <em>ON AIR</em>, and on the <code>STATION</code> line. On a light terminal the hue gets deeper, so it stays readable.</p>
+      </article>
+      <article class="card">
+        <h3>Know the song</h3>
+        <p>The <em>TRACK</em> panel splits artist and title, says which station played it, and when. Press <code>f</code> to keep a song you want to find again.</p>
+      </article>
+      <article class="card">
+        <h3>Fast to drive</h3>
+        <p><code>j</code> <code>k</code> to move, <code>/</code> to find by name or style, <code>1</code>–<code>9</code> for a quick station, <code>r</code> for a surprise. No mouse needed.</p>
+      </article>
+      <article class="card">
+        <h3>Your stations too</h3>
+        <p>Add any stream in <code>stations.json</code>. A custom slug can replace a built-in channel, and a broken file never stops the player.</p>
+      </article>
+      <article class="card">
+        <h3>Small and static</h3>
+        <p>One Go binary, six targets, no runtime. Audio goes to <code>mpv</code>, <code>ffplay</code>, or <code>mplayer</code>, so Mangoamp fits a fresh distro or Omarchy.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <h2>Install</h2>
+    <p>The installer finds your OS and architecture, downloads the latest release, checks its checksum, and puts <code>mangoamp</code> in <code>~/.local/bin</code>.</p>
+    <pre class="code"><code>curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh</code></pre>
+    <p class="muted">Pin a version or pick a directory with <code>MANGOAMP_VERSION</code> and <code>MANGOAMP_INSTALL_DIR</code>. Run <code>mangoamp --doctor</code> to check audio, config, and stations on your machine.</p>
+    <p class="actions">
+      <a class="button" href="{{ url('/install') }}">Install details and audio setup</a>
+      <a class="button ghost" href="https://github.com/floatingskies/mangoamp/releases">Releases</a>
+    </p>
+  </section>
+
+  <section class="section">
+    <h2>Every style, one line-up</h2>
+    <ul class="chips">
+      <li class="chip rock">Indie Pop</li>
+      <li class="chip rock">Digitalis</li>
+      <li class="chip rock">Left Coast 70s</li>
+      <li class="chip rock">PopTron</li>
+      <li class="chip rock">Underground 80s</li>
+      <li class="chip rock">Black Rock FM</li>
+      <li class="chip metal">Metal Detector</li>
+      <li class="chip metal">Doomed</li>
+      <li class="chip folk">Folk Forward</li>
+      <li class="chip folk">Boot Liquor</li>
+      <li class="chip folk">ThistleRadio</li>
+      <li class="chip world">Suburbs of Goa</li>
+      <li class="chip world">Tiki Time</li>
+      <li class="chip world">Bossa Beyond</li>
+      <li class="chip soul">Seven Inch Soul</li>
+      <li class="chip soul">Heavyweight Reggae</li>
+      <li class="chip jazz">Sonic Universe</li>
+      <li class="chip ambient">Groove Salad</li>
+      <li class="chip ambient">Drone Zone</li>
+      <li class="chip ambient">Deep Space One</li>
+      <li class="chip electronic">Beat Blender</li>
+      <li class="chip electronic">The Trip</li>
+      <li class="chip electronic">Dub Step Beyond</li>
+      <li class="chip electronic">Vaporwaves</li>
+    </ul>
+    <p class="more"><a href="{{ url('/stations') }}">The full line-up →</a></p>
+  </section>
+{% endblock %}

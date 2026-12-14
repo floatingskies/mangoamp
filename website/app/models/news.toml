@@ -1,0 +1,16 @@
+# News entries live in content/news/*.md as Markdown with YAML front matter:
+#
+#   ---
+#   title: "Something new"
+#   date: "2026-12-14"
+#   tags: [stations]
+#   summary: "One sentence for the list."
+#   ---
+#
+# The file name fills :slug. Newest entry first.
+
+source = "content/news"
+route = "/news/:slug"
+sort_by = "date"
+order = "desc"
+title = "News"
