@@ -1,18 +1,33 @@
 name: release
 
+# Real releases come from a v* tag. A push to main, the weekly schedule, and a
+# manual run publish a development pre-release with a moving tag instead, so
+# "latest" keeps pointing at the newest tagged version.
+
 on:
   push:
     tags:
       - "v*"
+    branches:
+      - main
+  schedule:
+    - cron: "0 6 * * 6" # every Saturday, 06:00 UTC
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
@@ -22,11 +37,44 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="$GITHUB_REF_NAME"
+            prerelease="false"
+            latest="true"
+          else
+            # Ignore the moving dev tag itself when looking for the last version.
+            base="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' 2>/dev/null || echo v0.0.0)"
+            tag="${base}-dev"
+            prerelease="true"
+            latest="false"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag (prerelease=$prerelease)"
+
+      - name: Clear the old development release
+        if: steps.ver.outputs.prerelease == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Keep exactly one development release: replace it instead of
+          # stacking a new one on every push and weekend.
+          gh release delete "${{ steps.ver.outputs.tag }}" --yes --cleanup-tag || true
+
       - name: Build and package
         shell: bash
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${{ steps.ver.outputs.version }}"
           mkdir -p dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
             goos="${target%/*}"
@@ -53,5 +101,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.prerelease == 'true' && format('Development build {0}', steps.ver.outputs.tag) || steps.ver.outputs.tag }}
+          prerelease: ${{ steps.ver.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.ver.outputs.latest }}
           generate_release_notes: true
           fail_on_unmatched_files: true
