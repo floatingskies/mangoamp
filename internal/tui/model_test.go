@@ -207,6 +207,27 @@ func TestPlaylistFocusAndSongs(t *testing.T) {
 	}
 }
 
+func TestPlaylistSurvivesRestart(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	first := New(Options{Version: "test", Config: config.Config{Volume: 70}})
+	first.addTrack("lofi", "Aso — Seasons")
+	first.addTrack("lofi", "Juno — Ripe")
+
+	second := New(Options{Version: "test", Config: config.Config{Volume: 70}})
+	second.playing = 0
+	second.pane = paneTracks
+	if got := len(second.playlistEntries()); got != 2 {
+		t.Fatalf("after a restart the playlist has %d songs, want 2", got)
+	}
+	if e, ok := second.selectedTrack(); !ok || e.Title != "Juno — Ripe" {
+		t.Errorf("newest song after restart = %q", e.Title)
+	}
+	view := ansi.Strip(second.View())
+	if !strings.Contains(view, "PLAYLIST · LOFI · 2") {
+		t.Errorf("the restored playlist is not in the view:\n%s", view)
+	}
+}
+
 func TestTrackDetails(t *testing.T) {
 	artist, title := splitTrack("Aso — Seasons")
 	if artist != "Aso" || title != "Seasons" {

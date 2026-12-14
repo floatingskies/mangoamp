@@ -31,24 +31,20 @@ type trackEntry struct {
 	At      time.Time
 }
 
-// addTrack records a song title at the top of a station's playlist. Repeats of
-// the same title are ignored, because ICY metadata repeats until the next song.
+// addTrack records a song title at the top of a station's playlist and writes
+// the playlist file. Repeats of the same title are ignored, because ICY
+// metadata repeats until the next song.
 func (m *Model) addTrack(slug, title string) {
 	title = sanitize(title)
 	if slug == "" || title == "" {
 		return
 	}
-	if m.tracks == nil {
-		m.tracks = make(map[string][]trackEntry)
+	added, err := m.hist.Add(slug, title, time.Now(), maxTrackHistory)
+	if err != nil {
+		m.setError("could not save playlist: " + shortErr(err))
 	}
-	list := m.tracks[slug]
-	if len(list) > 0 && strings.EqualFold(list[0].Title, title) {
-		return
-	}
-	entry := trackEntry{Title: title, Station: slug, At: time.Now()}
-	m.tracks[slug] = append([]trackEntry{entry}, list...)
-	if len(m.tracks[slug]) > maxTrackHistory {
-		m.tracks[slug] = m.tracks[slug][:maxTrackHistory]
+	if added && m.playing >= 0 && slug == m.all[m.playing].Slug {
+		m.trackCur, m.trackOff = 0, 0
 	}
 }
 
@@ -59,7 +55,12 @@ func (m *Model) playlistEntries() []trackEntry {
 	if !ok {
 		return nil
 	}
-	return m.tracks[st.Slug]
+	hist := m.hist.Tracks(st.Slug, maxTrackHistory)
+	list := make([]trackEntry, 0, len(hist))
+	for _, e := range hist {
+		list = append(list, trackEntry{Title: e.Title, Station: st.Slug, At: e.At})
+	}
+	return list
 }
 
 func (m *Model) selectedTrack() (trackEntry, bool) {

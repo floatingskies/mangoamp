@@ -73,7 +73,7 @@ type Model struct {
 	nowPlaying      string
 	metaBitrate     int
 	metaUnavailable bool
-	tracks          map[string][]trackEntry
+	hist            *config.History
 	trackCur        int
 	trackOff        int
 
@@ -119,13 +119,17 @@ func New(opts Options) *Model {
 		playing:  -1,
 		volume:   cfg.Volume,
 		muted:    cfg.Muted,
-		tracks:   make(map[string][]trackEntry),
 		width:    100,
 		height:   30,
 		autoPlay: opts.AutoPlay,
 	}
 	if opts.VolumeSet {
 		m.volume = min(max(opts.Volume, 0), 100)
+	}
+	hist, histErr := config.LoadHistory(maxTrackHistory)
+	m.hist = hist
+	if histErr != nil {
+		m.setError("could not read playlist: " + shortErr(histErr))
 	}
 
 	p, err := player.New(opts.PlayerPref)

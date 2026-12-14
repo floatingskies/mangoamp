@@ -226,6 +226,15 @@ $XDG_CONFIG_HOME/mangoamp/config.json   # usually ~/.config/mangoamp/config.json
 
 The file is written atomically and is safe to edit while Mangoamp is closed.
 
+The song history of every station is kept in a second file next to it:
+
+```
+$XDG_CONFIG_HOME/mangoamp/playlist.json  # last 80 songs per station
+```
+
+Each new title is written at once, so a restart keeps the list. Lists are
+capped per station, newest first, and the file can be deleted at any time.
+
 ### Custom stations
 
 Add your own streams in `$XDG_CONFIG_HOME/mangoamp/stations.json`. A station
