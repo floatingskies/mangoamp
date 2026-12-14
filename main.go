@@ -2,6 +2,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -10,12 +12,14 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"mangoamp/internal/config"
 	"mangoamp/internal/player"
 	"mangoamp/internal/stations"
+	"mangoamp/internal/theme"
 	"mangoamp/internal/tui"
 )
 
@@ -30,6 +34,8 @@ func main() {
 		play       = flag.Bool("play", false, "start playing as soon as Mangoamp opens")
 		volume     = flag.Int("volume", -1, "initial volume, 0-100 (default: remembered)")
 		playerPref = flag.String("player", "", "audio backend: mpv, ffplay, or mplayer (default: auto)")
+		themeArg   = flag.String("theme", "", "colour theme for this run: a preset, \"wallpaper\", or a file theme")
+		listThemes = flag.Bool("themes", false, "list the colour themes and exit")
 	)
 	flag.Usage = usage
 	flag.Parse()
@@ -40,6 +46,27 @@ func main() {
 	}
 
 	lineup, stationNotice := loadLineUp()
+	catalog, themeNotice := loadThemes()
+
+	if *listThemes {
+		printThemes(catalog)
+		if themeNotice != "" {
+			fmt.Fprintf(os.Stderr, "\nskipped %s\n", themeNotice)
+		}
+		return
+	}
+
+	// --theme wins over MANGOAMP_THEME; both apply to this run only, the
+	// t key changes the remembered theme.
+	themePick := os.Getenv("MANGOAMP_THEME")
+	if *themeArg != "" {
+		if catalog.Index(*themeArg) < 0 {
+			fmt.Fprintf(os.Stderr, "mangoamp: unknown theme %q\n", *themeArg)
+			fmt.Fprintln(os.Stderr, "run `mangoamp --themes` to see them")
+			os.Exit(2)
+		}
+		themePick = *themeArg
+	}
 
 	if *list {
 		printStations(lineup)
@@ -82,7 +109,7 @@ func main() {
 	}
 
 	if *doctor {
-		printDoctor(pref, lineup)
+		printDoctor(pref, lineup, catalog, themePick)
 		return
 	}
 
@@ -92,11 +119,14 @@ func main() {
 		notice = "config: " + cfgErr.Error()
 		noticeErr = true
 	}
-	if stationNotice != "" {
+	for _, extra := range []string{stationNotice, themeNotice} {
+		if extra == "" {
+			continue
+		}
 		if notice != "" {
 			notice += " · "
 		}
-		notice += stationNotice
+		notice += extra
 		noticeErr = true
 	}
 
@@ -111,6 +141,8 @@ func main() {
 		Notice:     notice,
 		NoticeErr:  noticeErr,
 		Stations:   lineup,
+		Themes:     catalog,
+		Theme:      themePick,
 	})
 
 	p := tea.NewProgram(m, tea.WithAltScreen())
@@ -149,6 +181,64 @@ func loadLineUp() ([]stations.Station, string) {
 	return stations.Merge(custom), ""
 }
 
+// loadThemes adds the files of the themes folder to the built-in presets.
+// Broken files are reported and skipped.
+func loadThemes() (theme.Catalog, string) {
+	dir, err := config.Dir()
+	if err != nil {
+		return theme.Builtins(), ""
+	}
+	custom, errs := theme.LoadDir(filepath.Join(dir, theme.DirName))
+	notice := ""
+	if len(errs) > 0 {
+		notice = "themes/" + errs[0].Error()
+		if len(errs) > 1 {
+			notice += fmt.Sprintf(" (+%d more)", len(errs)-1)
+		}
+	}
+	return theme.Merge(theme.Builtins(), custom), notice
+}
+
+func printThemes(catalog theme.Catalog) {
+	current := ""
+	if cfg, _, err := config.Load(); err == nil {
+		current = cfg.Theme
+	}
+	if current == "" {
+		current = theme.DefaultSlug
+	}
+	fmt.Printf("MANGOAMP %s · %d themes\n\n", version, len(catalog))
+	fmt.Printf("    %-16s %-18s %s\n", "THEME", "NAME", "FROM")
+	for _, t := range catalog {
+		mark := " "
+		if t.Slug == current {
+			mark = "●"
+		}
+		from := t.Source
+		if from != "built-in" {
+			from = "file: " + from
+		}
+		if catalog.IsDynamic(t.Slug) {
+			if pinned := catalog.WallpaperFor(t.Slug); pinned != "" {
+				from += " · image " + pinned
+			} else {
+				from += " · desktop wallpaper"
+			}
+		}
+		fmt.Printf("  %s %-16s %-18s %s\n", mark, t.Slug, t.Name, from)
+	}
+	fmt.Printf("\nPick one with `mangoamp --theme nord` or press t in the player.\n")
+	fmt.Printf("Add your own as JSON files in %s.\n", themesPath())
+}
+
+func themesPath() string {
+	dir, err := config.Dir()
+	if err != nil {
+		return "~/.config/mangoamp/themes"
+	}
+	return filepath.Join(dir, theme.DirName)
+}
+
 func unknownStation(arg string) {
 	fmt.Fprintf(os.Stderr, "mangoamp: unknown station %q\n", arg)
 	fmt.Fprintln(os.Stderr, "run `mangoamp --list` to see the line-up")
@@ -172,7 +262,7 @@ func printStations(lineup []stations.Station) {
 
 // printDoctor explains what Mangoamp found on this machine. It is the quickest
 // way to check a fresh distro or desktop session.
-func printDoctor(pref string, lineup []stations.Station) {
+func printDoctor(pref string, lineup []stations.Station, catalog theme.Catalog, themePick string) {
 	fmt.Printf("MANGOAMP %s · doctor\n\n", version)
 
 	cfgPath, err := config.Path()
@@ -191,6 +281,8 @@ func printDoctor(pref string, lineup []stations.Station) {
 	default:
 		fmt.Printf("  stations  %d built-in\n", len(lineup))
 	}
+
+	printThemeDoctor(catalog, themePick)
 
 	fmt.Println()
 	for _, name := range player.Backends() {
@@ -215,6 +307,41 @@ func printDoctor(pref string, lineup []stations.Station) {
 	fmt.Printf("audio: using %s\n", backend)
 	if pref != "" {
 		fmt.Printf("player preference: %s (MANGOAMP_PLAYER or --player)\n", pref)
+	}
+}
+
+// printThemeDoctor shows the active theme and, for wallpaper themes, which
+// picture Mangoamp finds and the colours it takes from it.
+func printThemeDoctor(catalog theme.Catalog, pick string) {
+	if pick == "" {
+		if cfg, _, err := config.Load(); err == nil {
+			pick = cfg.Theme
+		}
+	}
+	if pick == "" || catalog.Index(pick) < 0 {
+		pick = theme.DefaultSlug
+	}
+	t, _ := catalog.Find(pick)
+	custom := len(catalog) - len(theme.Builtins())
+	fmt.Printf("  theme     %s (%d themes, %d from %s)\n", t.Name, len(catalog), max(custom, 0), themesPath())
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pinned := catalog.WallpaperFor(t.Slug)
+	w, err := theme.LoadWallpaper(ctx, theme.SystemDetector(), pinned, "")
+	switch {
+	case errors.Is(err, theme.ErrNoWallpaper):
+		fmt.Printf("  wallpaper not found (set %s=/path/to/image)\n", theme.WallpaperEnv)
+	case err != nil:
+		fmt.Printf("  wallpaper %v\n", err)
+	default:
+		cached := ""
+		if w.Cached {
+			cached = ", cached"
+		}
+		fmt.Printf("  wallpaper %s (%s%s)\n", w.Path, w.Source, cached)
+		fmt.Printf("            accent %s · secondary %s (dark terminals)\n",
+			w.Palette.Accent.Dark, w.Palette.Second.Dark)
 	}
 }
 
@@ -266,9 +393,11 @@ Stations:
 	}
 	fmt.Fprintf(out, `
 Add more stations (for example Omarchy radio) in %s.
+Colour themes: press t in the player, or --theme wallpaper to paint with the
+colours of your desktop background. Add your own themes in %s.
 Audio needs mpv, ffplay, or mplayer. Run `+"`mangoamp --doctor`"+` to check this system.
 Config lives in %s.
-`, customStationsPath(), configLocation())
+`, customStationsPath(), themesPath(), configLocation())
 }
 
 func configLocation() string {

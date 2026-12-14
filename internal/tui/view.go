@@ -229,6 +229,7 @@ func (m *Model) keysLine(w int) string {
 		{"/", "find"},
 		{"f", "pick"},
 		{"-/+", "vol"},
+		{"t", "theme"},
 		{"?", "keys"},
 		{"q", "quit"},
 	})
@@ -907,8 +908,10 @@ func (m *Model) helpView(w, h int) string {
 		keyHelp("/", "find by name, genre, word"),
 		keyHelp("f", "pick a channel or a song"),
 		keyHelp("- + / m", "volume down / up · mute"),
+		keyHelp("t / T", "next / previous theme"),
 		keyHelp("? / q", "close these keys · quit"),
 		"",
+		styleMuted.Render("Theme: ") + styleNow.Render(m.themeName()) + m.themeDetail(),
 		styleMuted.Render("Songs: the playlist keeps what the station announces."),
 		styleMuted.Render("Stations: radio.cliamp.stream"),
 		styleFaint.Render("Not affiliated with cliamp or Omarchy."),

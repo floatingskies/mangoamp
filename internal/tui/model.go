@@ -15,6 +15,7 @@ import (
 	"mangoamp/internal/icy"
 	"mangoamp/internal/player"
 	"mangoamp/internal/stations"
+	"mangoamp/internal/theme"
 )
 
 const (
@@ -37,6 +38,12 @@ type Options struct {
 	NoticeErr  bool
 	// Stations overrides the built-in line-up. Empty means stations.All().
 	Stations []stations.Station
+	// Themes is the catalog the theme key cycles. Empty means the
+	// built-in presets.
+	Themes theme.Catalog
+	// Theme picks the starting theme for this run only. Empty means the
+	// theme remembered in Config.
+	Theme string
 }
 
 // Model is the Bubble Tea application state.
@@ -87,6 +94,15 @@ type Model struct {
 	playGen    int
 	metaGen    int
 	metaCancel context.CancelFunc
+
+	themes       theme.Catalog
+	themeIdx     int
+	wallPal      *theme.Palette // palette of the current wallpaper, if read
+	wallPath     string
+	wallKey      string // identifies the picture behind wallPal
+	wallGen      int    // bumps when the theme changes
+	wallErr      string // last wallpaper error shown, to avoid repeats
+	wallAnnounce bool   // say which picture was read once it arrives
 }
 
 type (
@@ -152,6 +168,7 @@ func New(opts Options) *Model {
 	}
 	m.cursor = start
 	m.offset = 0
+	m.setupTheme(opts.Themes, opts.Theme)
 	if opts.Notice != "" {
 		m.notice = opts.Notice
 		m.noticeErr = opts.NoticeErr
@@ -171,6 +188,9 @@ func (m *Model) Attach(p *tea.Program) { m.program = p }
 // Init starts the animation clock and, when requested, the first station.
 func (m *Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tickCmd(tickEvery)}
+	if cmd := m.wallpaperCmd(); cmd != nil {
+		cmds = append(cmds, cmd)
+	}
 	if m.autoPlay {
 		cmds = append(cmds, func() tea.Msg { return playSelectedMsg{} })
 	}
@@ -259,6 +279,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.restartAudio()
 		}
 		return m, nil
+
+	case wallpaperMsg:
+		return m, m.handleWallpaper(msg)
+
+	case wallpaperTickMsg:
+		return m, m.handleWallpaperTick(msg)
 
 	case quitMsg:
 		m.quit()
@@ -395,6 +421,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.stepStation(1)
 	case "[", "p", "<":
 		m.stepStation(-1)
+	case "t":
+		return m, m.cycleTheme(1)
+	case "T":
+		return m, m.cycleTheme(-1)
 	default:
 		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
 			m.quickTune(int(key[0] - '0'))
