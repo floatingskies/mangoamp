@@ -27,7 +27,9 @@ func themeModel(t *testing.T, cfg config.Config, fake func(pinned, known string)
 		applyPalette(theme.Mango())
 	})
 	cfg.Volume = 70
-	m := New(Options{Version: "test", Config: cfg})
+	// Use the full catalog so the test does not depend on which terminal
+	// emulators are installed on the test machine.
+	m := New(Options{Version: "test", Config: cfg, Themes: theme.Builtins()})
 	m.width, m.height = 100, 30
 	return m
 }
