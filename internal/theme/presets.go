@@ -177,3 +177,18 @@ func Builtins() Catalog {
 		builtin("tokyo-night", "Tokyo Night", tokyoNight()),
 	}
 }
+
+// BuiltinsFor returns the presets available on this machine. Named terminal
+// themes (Konsole, GNOME Terminal, Ptyxis, Velocitty) are left out when that
+// terminal is not installed, so the theme key only cycles real choices. The
+// generic "terminal" theme stays because it falls back to ANSI colours.
+func BuiltinsFor(d TerminalDetector) Catalog {
+	var out Catalog
+	for _, t := range Builtins() {
+		if t.kind == DynamicTerminal && t.terminalSource != "auto" && t.terminalSource != "terminal" && !d.sourceAvailable(t.terminalSource) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
+}

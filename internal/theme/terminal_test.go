@@ -273,6 +273,72 @@ Color16=#eeeeec
 	}
 }
 
+func TestVelocittyAliasAndFallback(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, ".local", "share", "velocitty", "palettes", "espresso.palette"), `
+[Palette]
+Name=Espresso
+
+[Dark]
+Foreground=#f6f5f4
+Background=#29292e
+Color1=#2e3436
+Color2=#cc0000
+Color3=#4e9a06
+`)
+	t.Run("alias", func(t *testing.T) {
+		cmds := map[string]string{"gsettings get org.x.velocitty palette": "'Expresso'"}
+		d := fakeTerminalDetector(home, nil, cmds)
+		scheme, err := LoadTerminalScheme(context.Background(), d, "velocitty")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scheme.Name != "Espresso" {
+			t.Errorf("palette = %q, want Espresso", scheme.Name)
+		}
+	})
+	t.Run("fallback", func(t *testing.T) {
+		cmds := map[string]string{"gsettings get org.x.velocitty palette": "'Missing'"}
+		d := fakeTerminalDetector(home, nil, cmds)
+		scheme, err := LoadTerminalScheme(context.Background(), d, "velocitty")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scheme.Name != "Espresso" {
+			t.Errorf("palette = %q, want the available Espresso", scheme.Name)
+		}
+	})
+}
+
+func TestMissingTerminalThemesHidden(t *testing.T) {
+	d := fakeTerminalDetector(t.TempDir(), nil, nil)
+	d.LookPath = func(name string) (string, error) {
+		if name == "konsole" || name == "gsettings" {
+			return "/usr/bin/" + name, nil
+		}
+		return "", errors.New("not found")
+	}
+	c := BuiltinsFor(d)
+	if c.Index(KonsoleSlug) < 0 {
+		t.Error("Konsole should show when konsole is installed")
+	}
+	for _, slug := range []string{GNOMETerminalSlug, PtyxisSlug, VelocittySlug} {
+		if c.Index(slug) >= 0 {
+			t.Errorf("%s should be hidden when its terminal is not installed", slug)
+		}
+	}
+	for _, slug := range []string{DefaultSlug, TerminalSlug, GTKSlug} {
+		if c.Index(slug) < 0 {
+			t.Errorf("%s should always be available", slug)
+		}
+	}
+	for _, s := range d.sourceOrder() {
+		if s == "velocitty" || s == "ptyxis" || s == "gnome-terminal" {
+			t.Errorf("auto order tried uninstalled source %q", s)
+		}
+	}
+}
+
 func TestGTKSource(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, filepath.Join(home, ".themes", "TestTheme", "gtk-3.0", "gtk.css"), `

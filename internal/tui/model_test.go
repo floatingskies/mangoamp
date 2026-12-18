@@ -238,6 +238,114 @@ func TestPlaylistFocusAndSongs(t *testing.T) {
 	}
 }
 
+func TestMusicBrowser(t *testing.T) {
+	m := testModel(t)
+	if m.browserShown {
+		t.Fatal("the music browser should start hidden")
+	}
+	m.Update(keyRunes("b"))
+	if !m.browserShown || m.pane != paneBrowser {
+		t.Fatal("b should show and focus the music browser")
+	}
+	organized := m.browserEntries()
+	if len(organized) != len(m.all) {
+		t.Fatalf("browser has %d entries, want %d", len(organized), len(m.all))
+	}
+	for i := 1; i < len(organized); i++ {
+		a, b := m.all[organized[i-1]], m.all[organized[i]]
+		ga, gb := strings.ToLower(a.Genre), strings.ToLower(b.Genre)
+		if ga > gb || (ga == gb && strings.ToLower(a.Name) > strings.ToLower(b.Name)) {
+			t.Fatalf("organized list out of order: %q then %q", a.Genre+" "+a.Name, b.Genre+" "+b.Name)
+		}
+	}
+
+	first := m.browserIndex()
+	m.Update(keyRunes("k"))
+	second := m.browserIndex()
+	if second < 0 || second == first || m.browseCur != 1 {
+		t.Errorf("k should move the browser cursor: %d -> %d (cur %d)", first, second, m.browseCur)
+	}
+	m.Update(keyRunes("j"))
+	if m.browseCur != 0 {
+		t.Errorf("j should move back: cur %d", m.browseCur)
+	}
+
+	// Tab cycles through the visible panes, including the browser.
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.pane != paneStations {
+		t.Errorf("tab from browser went to %v, want stations", m.pane)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.pane != paneTracks {
+		t.Errorf("tab from stations went to %v, want playlist", m.pane)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.pane != paneBrowser {
+		t.Errorf("tab from playlist went to %v, want browser", m.pane)
+	}
+
+	view := ansi.Strip(m.View())
+	if !strings.Contains(view, "MUSIC · ORGANIZED") {
+		t.Errorf("music browser panel missing from the view:\n%s", view)
+	}
+
+	// o switches to a random order and keeps the selected station.
+	before := m.all[m.browserIndex()].Slug
+	m.Update(keyRunes("o"))
+	if !m.browserRandom {
+		t.Fatal("o should switch the browser to random order")
+	}
+	if got := m.all[m.browserIndex()].Slug; got != before {
+		t.Errorf("selected station after shuffle = %q, want %q", got, before)
+	}
+	seen := map[int]bool{}
+	for _, idx := range m.browserEntries() {
+		seen[idx] = true
+	}
+	if len(seen) != len(m.all) {
+		t.Errorf("random list has %d unique stations, want %d", len(seen), len(m.all))
+	}
+	if !strings.Contains(ansi.Strip(m.View()), "MUSIC · RANDOM") {
+		t.Error("random mode should be named in the panel title")
+	}
+
+	// Enter chooses the music under the cursor and tunes to its station.
+	want := m.all[m.browserIndex()].Slug
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.cfg.LastStation != want {
+		t.Errorf("enter in the browser chose %q, want %q", m.cfg.LastStation, want)
+	}
+
+	// b hides the browser and returns focus to the channels.
+	m.Update(keyRunes("b"))
+	if m.browserShown || m.pane != paneStations {
+		t.Errorf("b should hide the browser: shown=%v pane=%v", m.browserShown, m.pane)
+	}
+	if strings.Contains(ansi.Strip(m.View()), "MUSIC ·") {
+		t.Error("hidden browser should not be rendered in the view")
+	}
+}
+
+func TestMusicBrowserFitsTerminal(t *testing.T) {
+	for _, size := range []struct{ w, h int }{
+		{120, 35}, {100, 30}, {80, 24}, {48, 16}, {30, 12}, {20, 6},
+	} {
+		m := testModel(t)
+		m.width, m.height = size.w, size.h
+		m.Update(keyRunes("b"))
+		view := m.View()
+		lines := strings.Split(view, "\n")
+		if len(lines) != size.h {
+			t.Errorf("%dx%d browser rendered %d lines", size.w, size.h, len(lines))
+		}
+		for _, line := range lines {
+			if ansi.StringWidth(line) > size.w {
+				t.Errorf("%dx%d browser line too wide: %q", size.w, size.h, ansi.Strip(line))
+			}
+		}
+	}
+}
+
 func TestPlaylistSurvivesRestart(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	first := New(Options{Version: "test", Config: config.Config{Volume: 70}})

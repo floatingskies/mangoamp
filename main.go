@@ -23,7 +23,7 @@ import (
 	"mangoamp/internal/tui"
 )
 
-var version = "0.4.0"
+var version = "0.4.1"
 
 func main() {
 	var (
@@ -184,9 +184,10 @@ func loadLineUp() ([]stations.Station, string) {
 // loadThemes adds the files of the themes folder to the built-in presets.
 // Broken files are reported and skipped.
 func loadThemes() (theme.Catalog, string) {
+	base := theme.BuiltinsFor(theme.SystemTerminalDetector())
 	dir, err := config.Dir()
 	if err != nil {
-		return theme.Builtins(), ""
+		return base, ""
 	}
 	custom, errs := theme.LoadDir(filepath.Join(dir, theme.DirName))
 	notice := ""
@@ -196,7 +197,7 @@ func loadThemes() (theme.Catalog, string) {
 			notice += fmt.Sprintf(" (+%d more)", len(errs)-1)
 		}
 	}
-	return theme.Merge(theme.Builtins(), custom), notice
+	return theme.Merge(base, custom), notice
 }
 
 func printThemes(catalog theme.Catalog) {
@@ -246,7 +247,7 @@ func printThemes(catalog theme.Catalog) {
 	}
 	fmt.Printf("\nColours show the dark-terminal half: accent, deep, secondary, live, text.\n")
 	fmt.Printf("Pick one with `mangoamp --theme nord` or press t in the player.\n")
-	fmt.Printf("Terminal themes read Konsole, GNOME Terminal, Ptyxis, Velocitty, or GTK.\n")
+	fmt.Printf("Terminal themes read installed terminals (Konsole, GNOME Terminal, Ptyxis, Velocitty) or GTK.\n")
 	fmt.Printf("Add your own as JSON files in %s.\n", themesPath())
 }
 
@@ -371,7 +372,7 @@ func printThemeDoctor(catalog theme.Catalog, pick string) {
 		pick = theme.DefaultSlug
 	}
 	t, _ := catalog.Find(pick)
-	custom := len(catalog) - len(theme.Builtins())
+	custom := len(catalog) - len(theme.BuiltinsFor(theme.SystemTerminalDetector()))
 	fmt.Printf("  theme     %s (%d themes, %d from %s)\n", t.Name, len(catalog), max(custom, 0), themesPath())
 	if pal, err := catalog.Resolve(t.Slug, nil); err == nil {
 		fmt.Printf("  colours   accent %s · secondary %s (dark terminals)\n", pal.Accent.Dark, pal.Second.Dark)

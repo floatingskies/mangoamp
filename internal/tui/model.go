@@ -48,21 +48,26 @@ type Options struct {
 
 // Model is the Bubble Tea application state.
 type Model struct {
-	version     string
-	all         []stations.Station
-	visible     []int
-	cursor      int
-	offset      int
-	filter      string
-	filtering   bool
-	pane        pane
-	playlistBig bool
-	showHelp    bool
-	width       int
-	height      int
-	frame       int
-	pauseFrame  int
-	levels      []float64 // smoothed visualizer columns
+	version       string
+	all           []stations.Station
+	visible       []int
+	cursor        int
+	offset        int
+	filter        string
+	filtering     bool
+	pane          pane
+	playlistBig   bool
+	browserShown  bool
+	browserRandom bool
+	browserOrder  []int
+	browseCur     int
+	browseOff     int
+	showHelp      bool
+	width         int
+	height        int
+	frame         int
+	pauseFrame    int
+	levels        []float64 // smoothed visualizer columns
 
 	cfg      config.Config
 	cfgDirty bool
@@ -382,30 +387,48 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "k", "down", "ctrl+n":
 		m.moveFocused(1)
 	case "g", "home":
-		if m.pane == paneTracks {
+		switch m.pane {
+		case paneTracks:
 			m.trackCur, m.trackOff = 0, 0
-		} else {
+		case paneBrowser:
+			m.browseCur, m.browseOff = 0, 0
+		default:
 			m.cursor = 0
 			m.offset = 0
 		}
 	case "G", "end":
-		if m.pane == paneTracks {
+		switch m.pane {
+		case paneTracks:
 			m.trackCur = max(len(m.playlistEntries())-1, 0)
-		} else if len(m.visible) > 0 {
-			m.cursor = len(m.visible) - 1
+		case paneBrowser:
+			m.browseCur = max(len(m.browserEntries())-1, 0)
+		default:
+			if len(m.visible) > 0 {
+				m.cursor = len(m.visible) - 1
+			}
 		}
 	case "pgdown":
 		m.pageFocused(1)
 	case "pgup":
 		m.pageFocused(-1)
-	case "tab", "shift+tab":
-		m.pane = m.pane.other()
+	case "tab":
+		m.cyclePane(1)
+	case "shift+tab":
+		m.cyclePane(-1)
+	case "b":
+		m.toggleBrowser()
+	case "o":
+		m.toggleBrowserOrder()
 	case "x":
 		m.playlistBig = !m.playlistBig
 		m.trackOff = 0
 	case "enter":
 		if m.pane == paneTracks {
 			m.playlistEnter()
+			return m, nil
+		}
+		if m.pane == paneBrowser {
+			m.browserEnter()
 			return m, nil
 		}
 		idx := m.selected()
@@ -458,19 +481,25 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) moveFocused(delta int) {
-	if m.pane == paneTracks {
+	switch m.pane {
+	case paneTracks:
 		m.moveTrackCursor(delta)
-		return
+	case paneBrowser:
+		m.moveBrowserCursor(delta)
+	default:
+		m.moveCursor(delta)
 	}
-	m.moveCursor(delta)
 }
 
 func (m *Model) pageFocused(dir int) {
-	if m.pane == paneTracks {
+	switch m.pane {
+	case paneTracks:
 		m.moveTrackCursor(dir * max(m.playlistHeight()-2, 1))
-		return
+	case paneBrowser:
+		m.moveBrowserCursor(dir * max(m.bodyHeight()-2, 1))
+	default:
+		m.moveCursor(dir * max(m.listRows()-1, 1))
 	}
-	m.moveCursor(dir * max(m.listRows()-1, 1))
 }
 
 func (m *Model) playlistEnter() {
@@ -688,7 +717,17 @@ func (m *Model) togglePause() {
 }
 
 func (m *Model) toggleFavorite() {
-	st, ok := m.selectedStation()
+	var (
+		st stations.Station
+		ok bool
+	)
+	if m.pane == paneBrowser {
+		if idx := m.browserIndex(); idx >= 0 {
+			st, ok = m.all[idx], true
+		}
+	} else {
+		st, ok = m.selectedStation()
+	}
 	if !ok {
 		return
 	}

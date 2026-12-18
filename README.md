@@ -16,7 +16,7 @@ never restarts for a volume change.
 
 ```
 ┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
-  MANGOAMP  v0.4.0  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+  MANGOAMP  v0.4.1  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
 ┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
 ┃  02 Meditative                ambient  ┃ ┃                                                       ┃
@@ -60,6 +60,12 @@ A live stream cannot skip to the next song. What Mangoamp can do is remember
 the titles the station announces: the playlist fills as you listen, you browse
 it with `tab` and `j` `k`, and `f` picks a song you want to find again.
 
+Press `b` to show the *MUSIC* browser and choose a station from the radio's
+line-up. `o` switches between an organized list (grouped by genre and name)
+and a random order; `enter` tunes the station under the cursor, `j` `k` move,
+`f` picks it, and `b` hides the browser again. While it is shown, `tab` cycles
+through channels, playlist, and music browser.
+
 The *TRACK* window explains the song under the cursor: artist and title, split
 apart at the dash, the station that played it, and the hour it started. On a
 narrow terminal it leaves room for the playlist and the status line keeps the
@@ -78,7 +84,7 @@ from GitHub, verifies its checksum, and drops the `mangoamp` binary in
 `~/.local/bin`. Pin a version or choose a directory with:
 
 ```sh
-MANGOAMP_VERSION=v0.4.0 \
+MANGOAMP_VERSION=v0.4.1 \
 MANGOAMP_INSTALL_DIR="$HOME/bin" \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh)"
 ```
@@ -163,8 +169,10 @@ key binding.
 | --- | --- |
 | `space` / `enter` | tune in, pause, resume |
 | `s` | stop the stream |
-| `tab` | move the keys between channels and playlist |
+| `tab` | move the keys between channels, playlist, and music browser |
 | `j` `k` / arrows | move in the focused window (`j` back, `k` forward) |
+| `b` | show or hide the music browser |
+| `o` | organized list or random order in the music browser |
 | `x` | grow or shrink the playlist |
 | `1`-`9` | tune the nth channel at once |
 | `[` `]` | previous / next station |
@@ -321,14 +329,18 @@ run; `mangoamp --themes` lists them.
 
 Every theme has a light and a dark half; Mangoamp picks the half that
 matches the terminal background. `mangoamp --themes` shows a colour swatch
-next to each name, so you can see a palette before you pick it.
+next to each name, so you can see a palette before you pick it. Named terminal
+themes (`konsole`, `gnome-terminal`, `ptyxis`, `velocitty`) only appear when
+that terminal is installed; `terminal` and `gtk` stay available.
 
 ### Colours from your terminal and GTK theme
 
 The `terminal` theme follows the terminal you are running in. It reads the
-active palette from Konsole, GNOME Terminal, Ptyxis, or Velocitty, then the
-GTK theme colours, and falls back to the terminal's own 16 ANSI colours when
-none can be read. Pick a source directly with `--theme konsole`,
+active palette from installed terminals (Konsole, GNOME Terminal, Ptyxis, or
+Velocitty), then the GTK theme colours, and falls back to the terminal's own
+16 ANSI colours when none can be read. Velocitty's `Espresso`/`Expresso`
+spelling and other installed palette files are tried before that fallback.
+Pick a source directly with `--theme konsole`,
 `--theme gnome-terminal`, `--theme ptyxis`, `--theme velocitty`, or
 `--theme gtk`. Set `MANGOAMP_TERMINAL_SCHEME=konsole` (or another source) to
 force one for the `terminal` theme. The palette is checked every 30 seconds,

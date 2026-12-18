@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"math/rand/v2"
+	"sort"
 	"strings"
 	"time"
 )
@@ -14,13 +16,143 @@ type pane int
 const (
 	paneStations pane = iota
 	paneTracks
+	paneBrowser
 )
 
-func (p pane) other() pane {
-	if p == paneStations {
-		return paneTracks
+// cyclePane moves the focus through the visible panes. Tab still switches
+// between channels and playlist when the music browser is hidden; when the
+// browser is shown it joins the cycle.
+func (m *Model) cyclePane(dir int) {
+	order := []pane{paneStations, paneTracks}
+	if m.browserShown {
+		order = append(order, paneBrowser)
 	}
-	return paneStations
+	cur := 0
+	for i, p := range order {
+		if p == m.pane {
+			cur = i
+			break
+		}
+	}
+	m.pane = order[(cur+dir+len(order))%len(order)]
+}
+
+// toggleBrowser shows or hides the music browser panel.
+func (m *Model) toggleBrowser() {
+	if m.browserShown {
+		m.browserShown = false
+		if m.pane == paneBrowser {
+			m.pane = paneStations
+		}
+		return
+	}
+	m.browserShown = true
+	m.pane = paneBrowser
+}
+
+// browserEntries lists the stations for the music browser: an organized list
+// grouped by genre and name, or a shuffled order when random mode is on.
+func (m *Model) browserEntries() []int {
+	if len(m.all) == 0 {
+		return nil
+	}
+	if m.browserRandom {
+		valid := len(m.browserOrder) == len(m.all)
+		if valid {
+			seen := make(map[int]bool, len(m.all))
+			for _, idx := range m.browserOrder {
+				if idx < 0 || idx >= len(m.all) || seen[idx] {
+					valid = false
+					break
+				}
+				seen[idx] = true
+			}
+		}
+		if !valid {
+			order := make([]int, len(m.all))
+			for i := range order {
+				order[i] = i
+			}
+			rand.Shuffle(len(order), func(i, j int) { order[i], order[j] = order[j], order[i] })
+			m.browserOrder = order
+		}
+		return append([]int(nil), m.browserOrder...)
+	}
+	entries := make([]int, len(m.all))
+	for i := range entries {
+		entries[i] = i
+	}
+	sort.SliceStable(entries, func(i, j int) bool {
+		a, b := m.all[entries[i]], m.all[entries[j]]
+		ga, gb := strings.ToLower(a.Genre), strings.ToLower(b.Genre)
+		if ga != gb {
+			return ga < gb
+		}
+		na, nb := strings.ToLower(a.Name), strings.ToLower(b.Name)
+		if na != nb {
+			return na < nb
+		}
+		return a.Slug < b.Slug
+	})
+	return entries
+}
+
+// browserIndex returns the station index under the music browser cursor.
+func (m *Model) browserIndex() int {
+	entries := m.browserEntries()
+	if len(entries) == 0 {
+		return -1
+	}
+	m.browseCur = min(max(m.browseCur, 0), len(entries)-1)
+	return entries[m.browseCur]
+}
+
+func (m *Model) moveBrowserCursor(delta int) {
+	total := len(m.browserEntries())
+	if total == 0 {
+		m.browseCur = 0
+		return
+	}
+	m.browseCur = min(max(m.browseCur+delta, 0), total-1)
+}
+
+// toggleBrowserOrder switches between the organized list and a shuffled one,
+// keeping the station under the cursor selected.
+func (m *Model) toggleBrowserOrder() {
+	slug := ""
+	if idx := m.browserIndex(); idx >= 0 {
+		slug = m.all[idx].Slug
+	}
+	m.browserRandom = !m.browserRandom
+	m.browserOrder = nil
+	m.browseCur, m.browseOff = 0, 0
+	if slug != "" {
+		for pos, idx := range m.browserEntries() {
+			if m.all[idx].Slug == slug {
+				m.browseCur = pos
+				break
+			}
+		}
+	}
+	if m.browserRandom {
+		m.setNotice("music browser · random order", false)
+	} else {
+		m.setNotice("music browser · organized list", false)
+	}
+}
+
+func (m *Model) browserEnter() {
+	idx := m.browserIndex()
+	if idx < 0 {
+		return
+	}
+	if idx == m.playing {
+		m.togglePause()
+		return
+	}
+	m.selectStation(idx)
+	m.tune(idx, true)
+	m.trackCur, m.trackOff = 0, 0
 }
 
 // trackEntry is one song the radio announced, with the time it started and

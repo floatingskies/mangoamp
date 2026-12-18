@@ -18,7 +18,7 @@ const (
 	minStackWidth   = 48
 	compactAirRows  = 7
 	helpMaxWidth    = 68
-	helpMaxHeight   = 20
+	helpMaxHeight   = 22
 	keyColumnWidth  = 14
 	volumeBarMax    = 12
 	volumeBarMin    = 4
@@ -185,6 +185,22 @@ func (m *Model) statusLine(width int) string {
 	if m.backendErr != nil {
 		return styleError.Render("! " + shortErr(m.backendErr))
 	}
+	if m.pane == paneBrowser && m.browserShown {
+		if idx := m.browserIndex(); idx >= 0 {
+			st := m.all[idx]
+			head := styleLabel.Render("MUSIC")
+			tail := " · " + st.Genre + " · enter to tune"
+			if idx == m.playing {
+				head = stylePlay.Render("♪ ")
+				tail = " · " + st.Genre + " · on air"
+				if m.paused {
+					tail = " · " + st.Genre + " · paused"
+				}
+			}
+			return head + " " + styleNow.Render(st.Name) + styleMuted.Render(tail)
+		}
+		return styleMuted.Render("no music in the browser")
+	}
 	if m.pane == paneTracks {
 		if e, ok := m.selectedTrack(); ok {
 			head := stylePlay.Render("♪ ")
@@ -225,6 +241,7 @@ func (m *Model) keysLine(w int) string {
 		{"space", "tune/pause"},
 		{"tab", "pane"},
 		{"j/k", "move"},
+		{"b", "music"},
 		{"x", "playlist"},
 		{"/", "find"},
 		{"f", "pick"},
@@ -239,6 +256,7 @@ func (m *Model) keysLine(w int) string {
 	medium := renderKeys([][2]string{
 		{"space", "tune"},
 		{"tab", "pane"},
+		{"b", "music"},
 		{"j/k", "move"},
 		{"/", "find"},
 		{"f", "pick"},
@@ -301,11 +319,19 @@ func (m *Model) bodyView(w, h int) string {
 		mainH := h - plH
 		leftW := min(56, max(38, w*42/100))
 		rightW := w - leftW - 1
+		if plH <= 0 {
+			if m.browserShown {
+				splitH := max(h/2, 6)
+				right := lipgloss.JoinVertical(lipgloss.Left,
+					m.airPanel(rightW, h-splitH), m.browserPanel(rightW, splitH))
+				return lipgloss.JoinHorizontal(lipgloss.Top,
+					m.listPanel(leftW, h), " ", right)
+			}
+			return lipgloss.JoinHorizontal(lipgloss.Top,
+				m.listPanel(leftW, mainH), " ", m.airPanel(rightW, mainH))
+		}
 		top := lipgloss.JoinHorizontal(lipgloss.Top,
 			m.listPanel(leftW, mainH), " ", m.airPanel(rightW, mainH))
-		if plH <= 0 {
-			return top
-		}
 		return lipgloss.JoinVertical(lipgloss.Left, top, m.playlistRow(w, plH))
 
 	case m.stacked():
@@ -316,11 +342,17 @@ func (m *Model) bodyView(w, h int) string {
 			if m.pane == paneTracks {
 				return m.playlistPanel(w, h)
 			}
+			if m.pane == paneBrowser && m.browserShown {
+				return m.browserPanel(w, h)
+			}
 			return m.listPanel(w, h)
 		}
 		if plH <= 0 || plH >= rest-2 {
 			if m.pane == paneTracks {
 				return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.playlistRow(w, rest))
+			}
+			if m.pane == paneBrowser && m.browserShown {
+				return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.browserPanel(w, rest))
 			}
 			return lipgloss.JoinVertical(lipgloss.Left, m.airPanel(w, airH), m.listPanel(w, rest))
 		}
@@ -328,7 +360,7 @@ func (m *Model) bodyView(w, h int) string {
 			m.airPanel(w, airH), m.listPanel(w, rest-plH), m.playlistRow(w, plH))
 	}
 
-	if m.pane == paneTracks {
+	if m.pane == paneTracks || (m.pane == paneBrowser && m.browserShown) {
 		return m.playlistRow(w, h)
 	}
 	return m.listPanel(w, h)
@@ -339,13 +371,23 @@ func (m *Model) bodyView(w, h int) string {
 func (m *Model) playlistRow(w, h int) string {
 	plW, detW := playlistSplit(w)
 	if detW < 22 {
+		if m.browserShown && m.pane == paneBrowser {
+			return m.browserPanel(w, h)
+		}
 		return m.playlistPanel(w, h)
 	}
+	right := m.trackDetailsPanel(detW, h)
+	if m.browserShown {
+		right = m.browserPanel(detW, h)
+	}
 	return lipgloss.JoinHorizontal(lipgloss.Top,
-		m.playlistPanel(plW, h), " ", m.trackDetailsPanel(detW, h))
+		m.playlistPanel(plW, h), " ", right)
 }
 
 func playlistSplit(w int) (plW, detW int) {
+	if w < 27 {
+		return w, 0
+	}
 	plW = max(w*62/100, 40)
 	plW = min(plW, w-23)
 	return plW, w - plW - 1
@@ -520,6 +562,111 @@ func (m *Model) playlistPanel(w, h int) string {
 		edge, titleStyle = styleMangoEdge, styleTitleActive
 	}
 	return drawWindow(title, w, h, edge, titleStyle, content)
+}
+
+// browserPanel is the radio's music browser: choose a station from an
+// organized list sorted by genre, or from a shuffled list. Tab reaches it and
+// b hides or shows it again.
+func (m *Model) browserPanel(w, h int) string {
+	innerW := max(w-2, 1)
+	innerH := max(h-2, 1)
+	entries := m.browserEntries()
+	total := len(entries)
+	if total == 0 {
+		m.browseCur, m.browseOff = 0, 0
+	} else {
+		m.browseCur = min(max(m.browseCur, 0), total-1)
+	}
+	if m.browseCur < m.browseOff {
+		m.browseOff = m.browseCur
+	}
+	if m.browseCur >= m.browseOff+innerH {
+		m.browseOff = m.browseCur - innerH + 1
+	}
+	m.browseOff = min(max(m.browseOff, 0), max(total-innerH, 0))
+
+	mode := "ORGANIZED"
+	if m.browserRandom {
+		mode = "RANDOM"
+	}
+	title := fmt.Sprintf("MUSIC · %s · %d", mode, total)
+	if total > innerH {
+		if m.browseOff > 0 && m.browseOff+innerH < total {
+			title += " ↑↓"
+		} else if m.browseOff > 0 {
+			title += " ↑"
+		} else {
+			title += " ↓"
+		}
+	}
+
+	content := make([]string, 0, innerH)
+	if total == 0 {
+		content = append(content, fit(styleMuted.Render("  no music to browse"), innerW))
+	}
+	for row := 0; len(content) < innerH; row++ {
+		pos := m.browseOff + row
+		if pos >= total {
+			content = append(content, "")
+			continue
+		}
+		content = append(content, m.browserRow(entries[pos], pos, innerW))
+	}
+	edge, titleStyle := styleLeafEdge, styleTitleIdle
+	if m.pane == paneBrowser {
+		edge, titleStyle = styleMangoEdge, styleTitleActive
+	}
+	return drawWindow(title, w, h, edge, titleStyle, content)
+}
+
+func (m *Model) browserRow(idx, pos, innerW int) string {
+	st := m.all[idx]
+	playing := idx == m.playing
+	selected := m.pane == paneBrowser && pos == m.browseCur
+	marker := " "
+	if playing {
+		marker = "●"
+	} else if selected {
+		marker = "▸"
+	}
+	star := " "
+	if m.cfg.IsFavorite(st.Slug) {
+		star = "✦"
+	}
+
+	tagW := 0
+	if innerW >= 30 {
+		tagW = min(8, innerW/4)
+	}
+	nameW := innerW - 6 - tagW
+	if nameW < 6 {
+		tagW = 0
+		nameW = innerW - 6
+	}
+	nameW = max(nameW, 1)
+	name := fit(st.Name, nameW)
+	genre := ""
+	if tagW > 0 {
+		genre = "  " + rightAlign(st.Tag, tagW)
+	}
+	plain := marker + " " + name + genre + " " + star
+	if selected {
+		return styleSelected.Render(plain)
+	}
+	markerStyle := styleFaint
+	nameStyle := styleNow
+	if playing {
+		markerStyle = stationStyle(st.Accent)
+		nameStyle = stationStyle(st.Accent)
+	}
+	starStyle := styleFaint
+	if star != " " {
+		starStyle = styleStar
+	}
+	return markerStyle.Render(marker) + " " +
+		nameStyle.Render(name) +
+		styleFaint.Render(genre) + " " +
+		starStyle.Render(star)
 }
 
 func (m *Model) trackRow(e trackEntry, innerW int, selected bool) string {
@@ -922,6 +1069,7 @@ func (m *Model) helpView(w, h int) string {
 		keyHelp("space / enter", "tune, pause, resume"),
 		keyHelp("s / r", "stop · surprise me"),
 		keyHelp("tab / x", "switch pane · size playlist"),
+		keyHelp("b / o", "music browser · organized/random"),
 		keyHelp("j k / arrows", "move in the focused pane"),
 		keyHelp("1-9 / [ ]", "quick tune · prev/next"),
 		keyHelp("/", "find by name, genre, word"),

@@ -53,7 +53,7 @@ var loadTerminalPalette = func(ctx context.Context, source string) (theme.Termin
 // reads the terminal palette in the background.
 func (m *Model) setupTheme(catalog theme.Catalog, requested string) {
 	if len(catalog) == 0 {
-		catalog = theme.Builtins()
+		catalog = theme.BuiltinsFor(theme.SystemTerminalDetector())
 	}
 	m.themes = catalog
 	m.themeIdx = catalog.Index(theme.DefaultSlug)

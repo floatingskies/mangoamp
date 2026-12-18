@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -31,20 +32,22 @@ type TerminalScheme struct {
 // TerminalDetector reads terminal and desktop settings. Its fields are the
 // outside world, so tests can swap them.
 type TerminalDetector struct {
-	Home   string
-	GOOS   string
-	Getenv func(string) string
-	Run    func(ctx context.Context, name string, args ...string) (string, error)
+	Home     string
+	GOOS     string
+	Getenv   func(string) string
+	Run      func(ctx context.Context, name string, args ...string) (string, error)
+	LookPath func(string) (string, error)
 }
 
 // SystemTerminalDetector looks at the real machine.
 func SystemTerminalDetector() TerminalDetector {
 	home, _ := os.UserHomeDir()
 	return TerminalDetector{
-		Home:   home,
-		GOOS:   runtime.GOOS,
-		Getenv: os.Getenv,
-		Run:    runCommand,
+		Home:     home,
+		GOOS:     runtime.GOOS,
+		Getenv:   os.Getenv,
+		Run:      runCommand,
+		LookPath: exec.LookPath,
 	}
 }
 
@@ -79,7 +82,37 @@ func LoadTerminalScheme(ctx context.Context, d TerminalDetector, source string) 
 			return TerminalScheme{}, ErrNoTerminalPalette
 		}
 	}
+	switch source {
+	case "konsole", "gnome-terminal", "ptyxis", "velocitty":
+		if !d.sourceAvailable(source) {
+			return TerminalScheme{}, fmt.Errorf("%s: not installed", source)
+		}
+	}
 	return d.loadSource(ctx, source)
+}
+
+// sourceAvailable reports whether the terminal or desktop palette source is
+// present on this machine. The generic "terminal" theme always exists because
+// it has an ANSI colour fallback; named terminal themes only show when their
+// terminal is installed.
+func (d TerminalDetector) sourceAvailable(source string) bool {
+	switch source {
+	case "", "auto", "terminal":
+		return true
+	case "gtk":
+		if d.LookPath == nil {
+			return true
+		}
+		_, err := d.LookPath("gsettings")
+		return err == nil
+	case "konsole", "gnome-terminal", "ptyxis", "velocitty":
+		if d.LookPath == nil {
+			return true
+		}
+		_, err := d.LookPath(source)
+		return err == nil
+	}
+	return false
 }
 
 func (d TerminalDetector) getenv(key string) string {
@@ -112,7 +145,7 @@ func (d TerminalDetector) sourceOrder() []string {
 	var order []string
 	seen := map[string]bool{}
 	add := func(s string) {
-		if !seen[s] {
+		if !seen[s] && d.sourceAvailable(s) {
 			seen[s] = true
 			order = append(order, s)
 		}
@@ -903,6 +936,39 @@ func (d TerminalDetector) velocittyPaletteDirs() []string {
 	return dedupeStrings(dirs)
 }
 
+// velocittyNames lists the palette names to try. Velocitty and its users spell
+// the default palette both "Espresso" and "Expresso".
+func velocittyNames(name string) []string {
+	names := []string{name}
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "espresso", "expresso":
+		names = append(names, "Espresso", "Expresso")
+	}
+	return dedupeStrings(names)
+}
+
+// firstPaletteFile returns the first .palette file in the palette folders,
+// used as a last resort when the configured palette name is missing.
+func firstPaletteFile(dirs []string) string {
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		var names []string
+		for _, e := range entries {
+			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".palette") {
+				names = append(names, e.Name())
+			}
+		}
+		if len(names) > 0 {
+			sort.Strings(names)
+			return filepath.Join(dir, names[0])
+		}
+	}
+	return ""
+}
+
 func parseVelocitty(data string) (TerminalScheme, error) {
 	ini := parseINI(data)
 	name := ini.get("Palette", "Name")
@@ -937,11 +1003,21 @@ func (d TerminalDetector) velocitty(ctx context.Context) (TerminalScheme, error)
 	if name == "" {
 		name = "Espresso"
 	}
-	path := findPaletteFile(d.velocittyPaletteDirs(), name, func(data string) string {
-		return parseINI(data).get("Palette", "Name")
-	})
+	dirs := d.velocittyPaletteDirs()
+	displayName := func(data string) string { return parseINI(data).get("Palette", "Name") }
+	path := ""
+	for _, candidate := range velocittyNames(name) {
+		if path = findPaletteFile(dirs, candidate, displayName); path != "" {
+			break
+		}
+	}
 	if path == "" {
-		return TerminalScheme{}, fmt.Errorf("velocitty: palette %q not found", name)
+		// A custom palette name may be stale after an upgrade. Use whatever
+		// palette is installed instead of dropping back to plain ANSI colours.
+		path = firstPaletteFile(dirs)
+	}
+	if path == "" {
+		return TerminalScheme{}, errors.New("velocitty: no palette files found")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

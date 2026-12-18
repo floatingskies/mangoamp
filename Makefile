@@ -2,7 +2,7 @@
 #
 # Requires Go 1.24+ on PATH.
 BINARY  := mangoamp
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.4.0)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.4.1)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
 .PHONY: all build run doctor test vet fmt tidy install clean release list
