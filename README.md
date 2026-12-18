@@ -16,7 +16,7 @@ never restarts for a volume change.
 
 ```
 ┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
-  MANGOAMP  v0.4.1  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+  MANGOAMP  v0.5.0  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
 ┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
 ┃  02 Meditative                ambient  ┃ ┃                                                       ┃
@@ -79,12 +79,25 @@ One line:
 curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 ```
 
-The installer detects your OS and architecture, downloads the latest release
-from GitHub, verifies its checksum, and drops the `mangoamp` binary in
-`~/.local/bin`. Pin a version or choose a directory with:
+The installer detects your OS and architecture, asks which edition you want,
+downloads the latest release from GitHub, verifies its checksum, and installs
+the binary in `~/.local/bin`.
+
+- **TUI** (default) — the original terminal radio, binary `mangoamp`
+- **GTK** — the desktop window edition (Rust + GTK4, Linux only), binary
+  `mangoamp-gui`
+
+The GTK edition also installs a local desktop entry at
+`~/.local/share/applications/mangoamp.desktop` whose icon is the mango emoji
+(`Icon=🥭`).
+
+When no terminal is attached (for example `curl ... | sh`) the installer
+chooses TUI. Set `MANGOAMP_EDITION=tui` or `MANGOAMP_EDITION=gtk` to skip the
+question, pin a version, or choose a directory with:
 
 ```sh
-MANGOAMP_VERSION=v0.4.1 \
+MANGOAMP_EDITION=gtk \
+MANGOAMP_VERSION=v0.5.0 \
 MANGOAMP_INSTALL_DIR="$HOME/bin" \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh)"
 ```
@@ -134,6 +147,37 @@ make run
 
 Requires Go 1.24 or newer.
 
+The GTK4 desktop edition lives in `gui/` and needs Rust 1.92 or newer plus the
+GTK4 and libadwaita development files (`libgtk-4-dev libadwaita-1-dev` on
+Debian/Ubuntu, `gtk4 libadwaita` on Arch):
+
+```sh
+make build-gui      # cargo build --release --manifest-path gui/Cargo.toml
+make test-gui       # cargo test
+make gui            # open the window
+make install-gui    # binary + local .desktop entry with the 🥭 icon
+```
+
+`mangoamp-gui` follows the desktop's light or dark colour scheme with a full
+palette for each mode, so widgets never mix the two. It shares `config.json`,
+`stations.json`, `playlist.json`, favorites, picked songs, last station,
+volume, mute, and theme with the TUI. The window has the same animated
+spectrum visualizer as the TUI, the Winamp-style transport (previous, 
+play/pause, stop, next) with elapsed time, a recent-tracks list with song
+favorites, and the music browser in organized or random order.
+
+GUI keys match the TUI: `space` play/pause, `enter` tune in or favorite the
+selected song, `s` stop, `f` favorite, `m` mute, `-`/`+` volume, `r` surprise
+station, `[`/`]` previous/next, `1`-`9` quick tune, `/` find, `b` show/hide
+the music browser, `o` organized/random order, `t`/`T` cycle themes (Mango,
+Catppuccin, Gruvbox, Nord, Tokyo Night), `tab` switch panes, `j`/`k` or arrows
+move, `g`/`G` first/last, and `?` opens the key sheet. The tooltip of each
+button also shows its key.
+
+`mangoamp-gui` accepts `--station <slug|name|number>`, `--play`, `--player
+<mpv|ffplay|mplayer>`, `--version`, and `--help`. Pause and live song titles
+use mpv; ffplay and mplayer still play and fall back gracefully.
+
 ## Use
 
 ```sh
@@ -142,6 +186,10 @@ mangoamp lofi       # tune in to Lofi immediately
 mangoamp --play ncs-chill
 mangoamp --list     # print the line-up and exit
 mangoamp --version
+
+mangoamp-gui        # open the GTK4 desktop window
+mangoamp-gui lofi   # open and tune in to Lofi
+mangoamp-gui --station lofi --play
 ```
 
 A station can be given by slug (`lofi`), name (`NCS Chill`), or number (`14`).

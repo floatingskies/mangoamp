@@ -4,10 +4,12 @@
 #   curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 #
 # Environment:
-#   MANGOAMP_VERSION      pin a release tag (e.g. v0.4.0)
+#   MANGOAMP_VERSION      pin a release tag (e.g. v0.5.0)
+#   MANGOAMP_EDITION      tui (terminal) or gtk (desktop window); when unset,
+#                         an interactive run asks which one to install.
 #
 # Without MANGOAMP_VERSION the installer follows the GitHub release marked
-# "latest". Tag v* releases set that marker, so a stable v0.4.0 wins over the
+# "latest". Tag v* releases set that marker, so a stable v0.5.0 wins over the
 # moving development pre-release. If the lookup fails it uses FALLBACK_VERSION
 # below, which is the same stable release.
 #   MANGOAMP_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
@@ -18,8 +20,8 @@ set -eu
 
 REPO="floatingskies/mangoamp"
 BIN="mangoamp"
-# Used only when the "latest" lookup fails, so the installer still gets v0.4.0.
-FALLBACK_VERSION="v0.4.0"
+# Used only when the "latest" lookup fails, so the installer still gets v0.5.0.
+FALLBACK_VERSION="v0.5.0"
 
 say() { printf '%s\n' "$*"; }
 err() { printf 'mangoamp: %s\n' "$*" >&2; exit 1; }
@@ -63,6 +65,38 @@ case "$arch" in
 		;;
 esac
 
+# --- edition (TUI or GTK) ---------------------------------------------------
+edition="${MANGOAMP_EDITION:-}"
+if [ -z "$edition" ]; then
+	if [ -t 0 ] || [ -r /dev/tty ]; then
+		say "Which edition of Mangoamp do you want?"
+		say "  1) TUI — radio in the terminal (default)"
+		say "  2) GTK — desktop window (Linux only)"
+		printf 'Choose 1 or 2 [1]: '
+		if [ -t 0 ]; then
+			read -r choice || choice=1
+		else
+			read -r choice </dev/tty || choice=1
+		fi
+		[ -n "$choice" ] || choice=1
+		case "$choice" in
+			2 | gtk | GTK | gui | GUI) edition=gtk ;;
+			1 | tui | TUI) edition=tui ;;
+			*) err "invalid choice '$choice' (use 1 for TUI or 2 for GTK)" ;;
+		esac
+	else
+		edition=tui
+	fi
+fi
+case "$edition" in
+	tui | TUI) edition=tui; bin_name="mangoamp" ;;
+	gtk | GTK | gui | GUI) edition=gtk; bin_name="mangoamp-gui" ;;
+	*) err "unknown edition '$edition' (use tui or gtk)" ;;
+esac
+if [ "$edition" = gtk ] && [ "$os" != linux ]; then
+	err "the GTK edition is Linux only. Use MANGOAMP_EDITION=tui on $os."
+fi
+
 # --- downloader -------------------------------------------------------------
 if have curl; then
 	fetch() { curl --proto '=https' --tlsv1.2 -fsSL "$1" -o "$2"; }
@@ -93,12 +127,16 @@ fi
 ver="${version#v}"
 
 # --- fetch the archive ------------------------------------------------------
-asset="${BIN}_${ver}_${os}_${arch}.tar.gz"
+if [ "$edition" = gtk ]; then
+	asset="mangoamp-gui_${ver}_linux_${arch}.tar.gz"
+else
+	asset="${BIN}_${ver}_${os}_${arch}.tar.gz"
+fi
 url="https://github.com/$REPO/releases/download/$version/$asset"
 tmp="$(mktemp -d 2>/dev/null || mktemp -d -t mangoamp)"
 trap 'rm -rf "$tmp"' EXIT INT TERM HUP
 
-say "mangoamp $ver · $os/$arch"
+say "mangoamp $ver ($edition) · $os/$arch"
 say "downloading $asset"
 fetch "$url" "$tmp/$asset" || err "download failed: $url"
 
@@ -120,18 +158,51 @@ if fetch "https://github.com/$REPO/releases/download/$version/checksums.txt" "$t
 fi
 
 tar -xzf "$tmp/$asset" -C "$tmp"
-[ -f "$tmp/$BIN" ] || err "archive did not contain the $BIN binary"
+[ -f "$tmp/$bin_name" ] || err "archive did not contain the $bin_name binary"
 
 # --- install ----------------------------------------------------------------
 dir="${MANGOAMP_INSTALL_DIR:-$HOME/.local/bin}"
 mkdir -p "$dir" || err "cannot create $dir"
-if install -m 0755 "$tmp/$BIN" "$dir/$BIN" 2>/dev/null; then
+if install -m 0755 "$tmp/$bin_name" "$dir/$bin_name" 2>/dev/null; then
 	:
 else
-	cp "$tmp/$BIN" "$dir/$BIN" && chmod 0755 "$dir/$BIN"
+	cp "$tmp/$bin_name" "$dir/$bin_name" && chmod 0755 "$dir/$bin_name"
 fi
 
-say "installed $dir/$BIN"
+say "installed $dir/$bin_name"
+
+if [ "$edition" = gtk ]; then
+	# Desktop entry in the local applications folder. The icon is the mango
+	# emoji, as requested for this edition's launcher.
+	share="${XDG_DATA_HOME:-$HOME/.local/share}"
+	apps="$share/applications"
+	mkdir -p "$apps" || err "cannot create $apps"
+	desktop="$apps/mangoamp.desktop"
+	if [ -f "$tmp/mangoamp.desktop" ]; then
+		sed "s|^Exec=.*|Exec=\"$dir/mangoamp-gui\"|" "$tmp/mangoamp.desktop" >"$desktop"
+	else
+		cat >"$desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Mangoamp
+GenericName=Radio Player
+Comment=An always-on radio of ripe channels
+Exec="$dir/mangoamp-gui"
+Icon=🥭
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=radio;music;stream;mangoamp;
+StartupNotify=true
+StartupWMClass=mangoamp-gui
+EOF
+	fi
+	chmod 0644 "$desktop" || err "cannot write $desktop"
+	say "installed $desktop (icon 🥭)"
+	if have update-desktop-database; then
+		update-desktop-database "$apps" >/dev/null 2>&1 || true
+	fi
+fi
 
 case ":$PATH:" in
 	*":$dir:"*) ;;
@@ -154,4 +225,8 @@ if ! have mpv && ! have ffplay && ! have mplayer; then
 fi
 
 say ""
-say "run: $BIN"
+if [ "$edition" = gtk ]; then
+	say "run: $bin_name  (or open Mangoamp from your app menu)"
+else
+	say "run: $bin_name"
+fi

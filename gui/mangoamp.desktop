@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Mangoamp
+GenericName=Radio Player
+Comment=An always-on radio of ripe channels
+Exec=mangoamp-gui
+Icon=🥭
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=radio;music;stream;
+StartupNotify=true
+StartupWMClass=mangoamp-gui

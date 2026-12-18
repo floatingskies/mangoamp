@@ -1,0 +1,398 @@
+[
+  {
+    "slug": "lofi",
+    "name": "Lofi",
+    "genre": "Lo-fi · Chillhop",
+    "tag": "chill",
+    "description": "Lofi 24/7 with StreamBeats",
+    "stream": "https://radio.cliamp.stream/lofi/stream",
+    "accent": "#BDA6FF"
+  },
+  {
+    "slug": "meditative",
+    "name": "Meditative",
+    "genre": "Meditative Ambient",
+    "tag": "ambient",
+    "description": "Calm ambient instrumentals for focus and rest",
+    "stream": "https://radio.cliamp.stream/meditative/stream",
+    "accent": "#F7B9BD"
+  },
+  {
+    "slug": "synthwave",
+    "name": "Synthwave",
+    "genre": "Retrowave",
+    "tag": "retro",
+    "description": "Synthwave 24/7 with StreamBeats",
+    "stream": "https://radio.cliamp.stream/synthwave/stream",
+    "accent": "#F4A3E5"
+  },
+  {
+    "slug": "edm",
+    "name": "EDM",
+    "genre": "Electronic",
+    "tag": "dance",
+    "description": "EDM 24/7 with StreamBeats",
+    "stream": "https://radio.cliamp.stream/edm/stream",
+    "accent": "#75DCFF"
+  },
+  {
+    "slug": "chiptune",
+    "name": "Chiptunes",
+    "genre": "8-bit",
+    "tag": "8-bit",
+    "description": "8-bit and tracker music, all Creative Commons",
+    "stream": "https://radio.cliamp.stream/chiptune/stream",
+    "accent": "#B1E777"
+  },
+  {
+    "slug": "amiga",
+    "name": "Amiga",
+    "genre": "MOD · Tracker",
+    "tag": "tracker",
+    "description": "Amiga tracker modules from the demoscene",
+    "stream": "https://radio.cliamp.stream/amiga/stream",
+    "accent": "#FFB97A"
+  },
+  {
+    "slug": "ncs",
+    "name": "NCS",
+    "genre": "NoCopyrightSounds",
+    "tag": "ncs",
+    "description": "NoCopyrightSounds · top tracks 24/7",
+    "stream": "https://radio.cliamp.stream/ncs/stream",
+    "accent": "#FD90A8"
+  },
+  {
+    "slug": "ncs-house",
+    "name": "NCS House",
+    "genre": "House",
+    "tag": "house",
+    "description": "NoCopyrightSounds · house 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-house/stream",
+    "accent": "#7FE4CC"
+  },
+  {
+    "slug": "ncs-dubstep",
+    "name": "NCS Dubstep",
+    "genre": "Dubstep",
+    "tag": "dubstep",
+    "description": "NoCopyrightSounds · dubstep 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-dubstep/stream",
+    "accent": "#AD9AFF"
+  },
+  {
+    "slug": "ncs-dnb",
+    "name": "NCS Drum \u0026 Bass",
+    "genre": "Drum \u0026 Bass",
+    "tag": "dnb",
+    "description": "NoCopyrightSounds · drum \u0026 bass 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-dnb/stream",
+    "accent": "#A0E797"
+  },
+  {
+    "slug": "ncs-trap",
+    "name": "NCS Trap",
+    "genre": "Trap",
+    "tag": "trap",
+    "description": "NoCopyrightSounds · trap 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-trap/stream",
+    "accent": "#F7C674"
+  },
+  {
+    "slug": "ncs-phonk",
+    "name": "NCS Phonk",
+    "genre": "Phonk",
+    "tag": "phonk",
+    "description": "NoCopyrightSounds · phonk 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-phonk/stream",
+    "accent": "#FF8FBF"
+  },
+  {
+    "slug": "ncs-pop",
+    "name": "NCS Pop",
+    "genre": "Pop",
+    "tag": "pop",
+    "description": "NoCopyrightSounds · pop 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-pop/stream",
+    "accent": "#82DBFF"
+  },
+  {
+    "slug": "ncs-chill",
+    "name": "NCS Chill",
+    "genre": "Chill",
+    "tag": "chill",
+    "description": "NoCopyrightSounds · chill 24/7",
+    "stream": "https://radio.cliamp.stream/ncs-chill/stream",
+    "accent": "#C2E680"
+  },
+  {
+    "slug": "indie-pop",
+    "name": "Indie Pop",
+    "genre": "Indie Pop · Rock",
+    "tag": "indie",
+    "description": "Indie pop, new and classic favourites",
+    "stream": "https://ice1.somafm.com/indiepop-128-mp3",
+    "accent": "#FF8FA3"
+  },
+  {
+    "slug": "digitalis",
+    "name": "Digitalis",
+    "genre": "Alt Rock",
+    "tag": "alt",
+    "description": "Digitally affected analog rock for the agitated heart",
+    "stream": "https://ice1.somafm.com/digitalis-128-mp3",
+    "accent": "#9BE564"
+  },
+  {
+    "slug": "left-coast-70s",
+    "name": "Left Coast 70s",
+    "genre": "70s Album Rock",
+    "tag": "70s",
+    "description": "Mellow album rock from the Seventies",
+    "stream": "https://ice1.somafm.com/seventies-128-mp3",
+    "accent": "#F4B942"
+  },
+  {
+    "slug": "poptron",
+    "name": "PopTron",
+    "genre": "Electropop",
+    "tag": "electro",
+    "description": "Electropop and indie dance rock with sparkle",
+    "stream": "https://ice1.somafm.com/poptron-128-mp3",
+    "accent": "#FF7AC6"
+  },
+  {
+    "slug": "underground-80s",
+    "name": "Underground 80s",
+    "genre": "Synthpop · New Wave",
+    "tag": "80s",
+    "description": "Early 80s UK synthpop and a bit of new wave",
+    "stream": "https://ice1.somafm.com/u80s-128-mp3",
+    "accent": "#7DD3FC"
+  },
+  {
+    "slug": "black-rock",
+    "name": "Black Rock FM",
+    "genre": "Desert Rock",
+    "tag": "playa",
+    "description": "Eclectic sounds from the Black Rock Desert, year round",
+    "stream": "https://ice1.somafm.com/brfm-128-mp3",
+    "accent": "#E07A5F"
+  },
+  {
+    "slug": "metal-detector",
+    "name": "Metal Detector",
+    "genre": "Metal",
+    "tag": "metal",
+    "description": "Black to doom, prog to sludge, thrash to post",
+    "stream": "https://ice1.somafm.com/metal-128-mp3",
+    "accent": "#C7CCD1"
+  },
+  {
+    "slug": "doomed",
+    "name": "Doomed",
+    "genre": "Doom · Industrial",
+    "tag": "doom",
+    "description": "Dark industrial and ambient music for the abyss",
+    "stream": "https://ice1.somafm.com/doomed-128-mp3",
+    "accent": "#B27BE0"
+  },
+  {
+    "slug": "folk-forward",
+    "name": "Folk Forward",
+    "genre": "Indie Folk · Alt-folk",
+    "tag": "folk",
+    "description": "Indie folk, alt-folk and the occasional folk classics",
+    "stream": "https://ice1.somafm.com/folkfwd-128-mp3",
+    "accent": "#C7A17A"
+  },
+  {
+    "slug": "boot-liquor",
+    "name": "Boot Liquor",
+    "genre": "Americana Roots",
+    "tag": "roots",
+    "description": "Americana for cowhands, cowpokes, and cowtippers",
+    "stream": "https://ice1.somafm.com/bootliquor-128-mp3",
+    "accent": "#D9A05B"
+  },
+  {
+    "slug": "thistle-radio",
+    "name": "ThistleRadio",
+    "genre": "Celtic · Folk",
+    "tag": "celtic",
+    "description": "Music from Celtic roots and branches",
+    "stream": "https://ice1.somafm.com/thistle-128-mp3",
+    "accent": "#8FBF6B"
+  },
+  {
+    "slug": "heavyweight-reggae",
+    "name": "Heavyweight Reggae",
+    "genre": "Reggae · Ska",
+    "tag": "reggae",
+    "description": "Reggae, ska, and rocksteady, classic and deep",
+    "stream": "https://ice1.somafm.com/reggae-128-mp3",
+    "accent": "#7FD98F"
+  },
+  {
+    "slug": "seven-inch-soul",
+    "name": "Seven Inch Soul",
+    "genre": "Vintage Soul",
+    "tag": "soul",
+    "description": "Vintage soul tracks from the original 45 RPM vinyl",
+    "stream": "https://ice1.somafm.com/7soul-128-mp3",
+    "accent": "#E8B45A"
+  },
+  {
+    "slug": "sonic-universe",
+    "name": "Sonic Universe",
+    "genre": "Avant-garde Jazz",
+    "tag": "jazz",
+    "description": "Jazz with eclectic, avant-garde takes",
+    "stream": "https://ice1.somafm.com/sonicuniverse-128-mp3",
+    "accent": "#F2A0B5"
+  },
+  {
+    "slug": "n5md",
+    "name": "n5MD Radio",
+    "genre": "Post-rock · Ambient",
+    "tag": "postrock",
+    "description": "Emotional experiments in modern composition",
+    "stream": "https://ice1.somafm.com/n5md-128-mp3",
+    "accent": "#A8C4D9"
+  },
+  {
+    "slug": "groove-salad",
+    "name": "Groove Salad",
+    "genre": "Ambient Downtempo",
+    "tag": "groove",
+    "description": "A nicely chilled plate of ambient and downtempo beats",
+    "stream": "https://ice1.somafm.com/groovesalad-128-mp3",
+    "accent": "#A8D8A0"
+  },
+  {
+    "slug": "drone-zone",
+    "name": "Drone Zone",
+    "genre": "Ambient",
+    "tag": "drone",
+    "description": "Atmospheric textures, served best chilled",
+    "stream": "https://ice1.somafm.com/dronezone-128-mp3",
+    "accent": "#9FB8D9"
+  },
+  {
+    "slug": "deep-space-one",
+    "name": "Deep Space One",
+    "genre": "Space Ambient",
+    "tag": "space",
+    "description": "Deep ambient, experimental, and space music",
+    "stream": "https://ice1.somafm.com/deepspaceone-128-mp3",
+    "accent": "#8AA9FF"
+  },
+  {
+    "slug": "space-station",
+    "name": "Space Station Soma",
+    "genre": "Electronic",
+    "tag": "cosmic",
+    "description": "Spaced-out ambient and mid-tempo electronics",
+    "stream": "https://ice1.somafm.com/spacestation-128-mp3",
+    "accent": "#7FD1E8"
+  },
+  {
+    "slug": "cliqhop",
+    "name": "cliqhop idm",
+    "genre": "IDM",
+    "tag": "idm",
+    "description": "Blips and beeps backed mostly with beats",
+    "stream": "https://ice1.somafm.com/cliqhop-128-mp3",
+    "accent": "#B0E0A8"
+  },
+  {
+    "slug": "beat-blender",
+    "name": "Beat Blender",
+    "genre": "Deep House",
+    "tag": "deep",
+    "description": "A late-night blend of deep house and downtempo chill",
+    "stream": "https://ice1.somafm.com/beatblender-128-mp3",
+    "accent": "#7FB6E8"
+  },
+  {
+    "slug": "fluid",
+    "name": "Fluid",
+    "genre": "Instrumental Hiphop",
+    "tag": "hiphop",
+    "description": "Instrumental hiphop, future soul, and beats",
+    "stream": "https://ice1.somafm.com/fluid-128-mp3",
+    "accent": "#C6A8FF"
+  },
+  {
+    "slug": "the-trip",
+    "name": "The Trip",
+    "genre": "Progressive House",
+    "tag": "trance",
+    "description": "Progressive house and trance, tip top tunes",
+    "stream": "https://ice1.somafm.com/thetrip-128-mp3",
+    "accent": "#6FCFC0"
+  },
+  {
+    "slug": "dub-step",
+    "name": "Dub Step Beyond",
+    "genre": "Dubstep · Bass",
+    "tag": "bass",
+    "description": "Dubstep, dub, and deep bass",
+    "stream": "https://ice1.somafm.com/dubstep-128-mp3",
+    "accent": "#A0B4FF"
+  },
+  {
+    "slug": "defcon-radio",
+    "name": "DEF CON Radio",
+    "genre": "Hacker Electronic",
+    "tag": "hacker",
+    "description": "Music for hacking, the year-round DEF CON channel",
+    "stream": "https://ice1.somafm.com/defcon-128-mp3",
+    "accent": "#7CF2C4"
+  },
+  {
+    "slug": "vaporwaves",
+    "name": "Vaporwaves",
+    "genre": "Vaporwave",
+    "tag": "vapor",
+    "description": "All vaporwave, all the time",
+    "stream": "https://ice1.somafm.com/vaporwaves-128-mp3",
+    "accent": "#FFB3E6"
+  },
+  {
+    "slug": "bossa-beyond",
+    "name": "Bossa Beyond",
+    "genre": "Bossa Nova",
+    "tag": "bossa",
+    "description": "Silky, laid-back Brazilian rhythms",
+    "stream": "https://ice1.somafm.com/bossa-128-mp3",
+    "accent": "#F4D06F"
+  },
+  {
+    "slug": "suburbs-of-goa",
+    "name": "Suburbs of Goa",
+    "genre": "World · Asian Beats",
+    "tag": "desi",
+    "description": "Desi-influenced Asian world beats and beyond",
+    "stream": "https://ice1.somafm.com/suburbsofgoa-128-mp3",
+    "accent": "#F0A868"
+  },
+  {
+    "slug": "tiki-time",
+    "name": "Tiki Time",
+    "genre": "Tiki · Exotica",
+    "tag": "tiki",
+    "description": "Classic tiki and vintage island rhythms",
+    "stream": "https://ice1.somafm.com/tikitime-128-mp3",
+    "accent": "#E8C07D"
+  },
+  {
+    "slug": "secret-agent",
+    "name": "Secret Agent",
+    "genre": "Spy Lounge",
+    "tag": "spy",
+    "description": "The soundtrack for your stylish, dangerous life",
+    "stream": "https://ice1.somafm.com/secretagent-128-mp3",
+    "accent": "#C9A7EB"
+  }
+]

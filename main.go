@@ -23,7 +23,7 @@ import (
 	"mangoamp/internal/tui"
 )
 
-var version = "0.4.1"
+var version = "0.5.0"
 
 func main() {
 	var (

@@ -2,10 +2,11 @@
 #
 # Requires Go 1.24+ on PATH.
 BINARY  := mangoamp
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.4.1)
+GUI_BINARY := mangoamp-gui
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.5.0)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: all build run doctor test vet fmt tidy install clean release list
+.PHONY: all build run doctor test vet fmt tidy install clean release list gui build-gui test-gui install-gui
 
 all: build
 
@@ -37,6 +38,24 @@ install:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o "$$dir/$(BINARY)" .; \
 	echo "installed $$dir/$(BINARY)"
 
+# GTK4 desktop edition (Rust). Needs GTK4 development files.
+build-gui:
+	MANGOAMP_VERSION="$${VERSION#v}" cargo build --release --manifest-path gui/Cargo.toml
+
+test-gui:
+	cargo test --manifest-path gui/Cargo.toml
+
+gui: build-gui
+	./gui/target/release/$(GUI_BINARY)
+
+# Install the GUI binary and the local .desktop entry (mango emoji icon).
+install-gui: build-gui
+	@dir="$${GOBIN:-$$HOME/.local/bin}"; apps="$${XDG_DATA_HOME:-$$HOME/.local/share}/applications"; \
+	mkdir -p "$$dir" "$$apps"; \
+	install -m 0755 gui/target/release/$(GUI_BINARY) "$$dir/$(GUI_BINARY)"; \
+	sed "s|^Exec=.*|Exec=\"$$dir/$(GUI_BINARY)\"|" gui/mangoamp.desktop > "$$apps/mangoamp.desktop"; \
+	chmod 0644 "$$apps/mangoamp.desktop"; \
+	echo "installed $$dir/$(GUI_BINARY) and $$apps/mangoamp.desktop"
 # Cross-compile the release archives locally (mirrors the GitHub workflow).
 release:
 	@version="$(VERSION)"; version="$${version#v}"; mkdir -p dist; \

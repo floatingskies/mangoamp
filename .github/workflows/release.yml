@@ -22,7 +22,70 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gui:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install GTK4 development files
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            base="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' 2>/dev/null || echo v0.0.0)"
+            tag="${base}-dev"
+          fi
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build GTK4 GUI
+        env:
+          MANGOAMP_VERSION: ${{ steps.ver.outputs.version }}
+        run: cargo build --release --locked --manifest-path gui/Cargo.toml
+
+      - name: Test GTK4 GUI
+        run: cargo test --locked --manifest-path gui/Cargo.toml
+
+      - name: Package GTK4 GUI
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ steps.ver.outputs.version }}"
+          name="mangoamp-gui_${version}_linux_${{ matrix.arch }}"
+          mkdir -p dist
+          cp gui/target/release/mangoamp-gui dist/
+          cp gui/mangoamp.desktop dist/
+          tar -czf "dist/${name}.tar.gz" -C dist mangoamp-gui mangoamp.desktop
+          rm -f dist/mangoamp-gui dist/mangoamp.desktop
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gui-${{ matrix.arch }}
+          path: dist/mangoamp-gui_*.tar.gz
+          if-no-files-found: error
+
   release:
+    needs: gui
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -94,8 +157,21 @@ jobs:
             fi
             rm -f "dist/$bin"
           done
-          (cd dist && sha256sum mangoamp_* > checksums.txt)
           ls -l dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gui-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum mangoamp_* > checksums.txt
+          ls -l
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
