@@ -23,7 +23,7 @@ import (
 	"mangoamp/internal/tui"
 )
 
-var version = "0.3.1"
+var version = "0.4.0"
 
 func main() {
 	var (
@@ -34,7 +34,7 @@ func main() {
 		play       = flag.Bool("play", false, "start playing as soon as Mangoamp opens")
 		volume     = flag.Int("volume", -1, "initial volume, 0-100 (default: remembered)")
 		playerPref = flag.String("player", "", "audio backend: mpv, ffplay, or mplayer (default: auto)")
-		themeArg   = flag.String("theme", "", "colour theme for this run: a preset, \"wallpaper\", or a file theme")
+		themeArg   = flag.String("theme", "", "colour theme for this run: a preset, wallpaper, terminal, konsole, ptyxis, gnome-terminal, velocitty, gtk, or a file theme")
 		listThemes = flag.Bool("themes", false, "list the colour themes and exit")
 	)
 	flag.Usage = usage
@@ -207,6 +207,15 @@ func printThemes(catalog theme.Catalog) {
 	if current == "" {
 		current = theme.DefaultSlug
 	}
+	// Read the terminal palette once so the terminal themes show their real
+	// colours in the list.
+	var termPal *theme.Palette
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if scheme, err := theme.LoadTerminalScheme(ctx, theme.SystemTerminalDetector(), "auto"); err == nil {
+		termPal = &scheme.Palette
+	}
+	cancel()
+
 	fmt.Printf("MANGOAMP %s · %d themes\n\n", version, len(catalog))
 	fmt.Printf("    %-16s %-18s %-22s %s\n", "THEME", "NAME", "COLOURS", "FROM")
 	for _, t := range catalog {
@@ -218,24 +227,33 @@ func printThemes(catalog theme.Catalog) {
 		if from != "built-in" {
 			from = "file: " + from
 		}
-		if catalog.IsDynamic(t.Slug) {
+		switch {
+		case catalog.IsWallpaper(t.Slug):
 			if pinned := catalog.WallpaperFor(t.Slug); pinned != "" {
 				from += " · image " + pinned
 			} else {
 				from += " · desktop wallpaper"
 			}
+		case catalog.IsTerminal(t.Slug):
+			src := catalog.TerminalSource(t.Slug)
+			if src == "auto" {
+				from += " · terminal palette (auto)"
+			} else {
+				from += " · " + src + " palette"
+			}
 		}
-		fmt.Printf("  %s %-16s %-18s %-22s %s\n", mark, t.Slug, t.Name, swatches(t.Slug, catalog), from)
+		fmt.Printf("  %s %-16s %-18s %-22s %s\n", mark, t.Slug, t.Name, swatches(t.Slug, catalog, termPal), from)
 	}
 	fmt.Printf("\nColours show the dark-terminal half: accent, deep, secondary, live, text.\n")
 	fmt.Printf("Pick one with `mangoamp --theme nord` or press t in the player.\n")
+	fmt.Printf("Terminal themes read Konsole, GNOME Terminal, Ptyxis, Velocitty, or GTK.\n")
 	fmt.Printf("Add your own as JSON files in %s.\n", themesPath())
 }
 
 // swatches draws five colour blocks of a theme, so the list shows the palette
 // before a run starts. Numeric ANSI colours keep their index.
-func swatches(slug string, catalog theme.Catalog) string {
-	pal, err := catalog.Resolve(slug, nil)
+func swatches(slug string, catalog theme.Catalog, termPal *theme.Palette) string {
+	pal, err := catalog.ResolveSources(slug, theme.Sources{Terminal: termPal})
 	if err != nil {
 		return ""
 	}
@@ -361,6 +379,21 @@ func printThemeDoctor(catalog theme.Catalog, pick string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	if scheme, err := theme.LoadTerminalScheme(ctx, theme.SystemTerminalDetector(), "auto"); err == nil {
+		fmt.Printf("  terminal  %s · %s (%s)\n", scheme.Source, scheme.Name, scheme.Detail)
+	} else {
+		fmt.Printf("  terminal  none found (%v)\n", err)
+	}
+	if catalog.IsTerminal(t.Slug) {
+		source := catalog.TerminalSource(t.Slug)
+		if scheme, err := theme.LoadTerminalScheme(ctx, theme.SystemTerminalDetector(), source); err == nil {
+			fmt.Printf("  palette   %s · %s (%s)\n", scheme.Source, scheme.Name, scheme.Detail)
+			fmt.Printf("            accent %s · secondary %s (dark terminals)\n",
+				scheme.Palette.Accent.Dark, scheme.Palette.Second.Dark)
+		} else {
+			fmt.Printf("  palette   %v (using ANSI colours)\n", err)
+		}
+	}
 	pinned := catalog.WallpaperFor(t.Slug)
 	w, err := theme.LoadWallpaper(ctx, theme.SystemDetector(), pinned, "")
 	switch {
@@ -428,7 +461,9 @@ Stations:
 	fmt.Fprintf(out, `
 Add more stations (for example Omarchy radio) in %s.
 Colour themes: press t in the player, or --theme wallpaper to paint with the
-colours of your desktop background. Add your own themes in %s.
+colours of your desktop background. Terminal themes (terminal, konsole,
+ptyxis, gnome-terminal, velocitty, gtk) follow your terminal palette.
+Add your own themes in %s.
 Audio needs mpv, ffplay, or mplayer. Run `+"`mangoamp --doctor`"+` to check this system.
 Config lives in %s.
 `, customStationsPath(), themesPath(), configLocation())

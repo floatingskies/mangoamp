@@ -2,7 +2,7 @@
 #
 # Requires Go 1.24+ on PATH.
 BINARY  := mangoamp
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.2.0)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.4.0)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
 .PHONY: all build run doctor test vet fmt tidy install clean release list
@@ -50,7 +50,7 @@ release:
 		else (cd dist && tar -czf "$${name}.tar.gz" "$$bin"); fi; \
 		rm -f "dist/$$bin"; \
 	done; \
-	(cd dist && sha256sum mangoamp_* > checksums.txt); \
+	(cd dist && if command -v sha256sum >/dev/null 2>&1; then sha256sum mangoamp_* > checksums.txt; else shasum -a 256 mangoamp_* > checksums.txt; fi); \
 	ls -l dist
 
 clean:

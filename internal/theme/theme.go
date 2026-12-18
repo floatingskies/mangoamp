@@ -17,9 +17,26 @@ import (
 
 // Slugs of the themes that are always available.
 const (
-	DefaultSlug   = "mango"
-	WallpaperSlug = "wallpaper"
-	TerminalSlug  = "terminal"
+	DefaultSlug       = "mango"
+	WallpaperSlug     = "wallpaper"
+	TerminalSlug      = "terminal"
+	KonsoleSlug       = "konsole"
+	GNOMETerminalSlug = "gnome-terminal"
+	PtyxisSlug        = "ptyxis"
+	VelocittySlug     = "velocitty"
+	GTKSlug           = "gtk"
+)
+
+// DynamicKind says where a theme takes its palette from.
+type DynamicKind int
+
+const (
+	// DynamicNone is a theme with its own fixed palette.
+	DynamicNone DynamicKind = iota
+	// DynamicWallpaper builds the palette from the desktop background.
+	DynamicWallpaper
+	// DynamicTerminal reads the palette of a terminal emulator or GTK theme.
+	DynamicTerminal
 )
 
 // maxExtends bounds the "extends" chain so a loop in user files cannot hang.
@@ -180,8 +197,9 @@ type Theme struct {
 	// Source is "built-in" or the file the theme was read from.
 	Source string
 
-	palette *Palette // set for built-in themes
-	dynamic bool     // true only for the wallpaper preset itself
+	palette        *Palette    // set for built-in themes
+	kind           DynamicKind // dynamic source, if any
+	terminalSource string      // konsole, ptyxis, gnome-terminal, velocitty, gtk, or auto
 }
 
 // Catalog is an ordered list of themes, as the theme key cycles them.
@@ -257,7 +275,7 @@ func (c Catalog) chain(slug string) ([]Theme, error) {
 		}
 		seen[t.Slug] = true
 		out = append(out, t)
-		if t.palette != nil || t.dynamic {
+		if t.palette != nil || t.kind != DynamicNone {
 			return out, nil
 		}
 		cur = t.Extends
@@ -268,10 +286,40 @@ func (c Catalog) chain(slug string) ([]Theme, error) {
 	return nil, fmt.Errorf("theme %q: extends chain is too long", slug)
 }
 
-// IsDynamic reports whether the theme takes its colours from a wallpaper.
-func (c Catalog) IsDynamic(slug string) bool {
+// IsWallpaper reports whether the theme takes its colours from a wallpaper.
+func (c Catalog) IsWallpaper(slug string) bool {
 	ch, err := c.chain(slug)
-	return err == nil && ch[len(ch)-1].dynamic
+	return err == nil && ch[len(ch)-1].kind == DynamicWallpaper
+}
+
+// IsTerminal reports whether the theme takes its colours from a terminal
+// emulator or the GTK theme.
+func (c Catalog) IsTerminal(slug string) bool {
+	ch, err := c.chain(slug)
+	return err == nil && ch[len(ch)-1].kind == DynamicTerminal
+}
+
+// IsDynamic reports whether the theme takes its colours from an external
+// source (a wallpaper or a terminal palette).
+func (c Catalog) IsDynamic(slug string) bool {
+	return c.IsWallpaper(slug) || c.IsTerminal(slug)
+}
+
+// TerminalSource returns the terminal palette source of a terminal theme:
+// "auto", "konsole", "gnome-terminal", "ptyxis", "velocitty", or "gtk".
+func (c Catalog) TerminalSource(slug string) string {
+	ch, err := c.chain(slug)
+	if err != nil {
+		return ""
+	}
+	root := ch[len(ch)-1]
+	if root.kind != DynamicTerminal {
+		return ""
+	}
+	if root.terminalSource == "" {
+		return "auto"
+	}
+	return root.terminalSource
 }
 
 // WallpaperFor returns the pinned image of a wallpaper theme, or "" when
@@ -289,22 +337,49 @@ func (c Catalog) WallpaperFor(slug string) string {
 	return ""
 }
 
+// Sources carries the palettes that dynamic themes take their colours from.
+// A nil field makes that kind of theme fall back to its built-in colours.
+type Sources struct {
+	Wallpaper *Palette
+	Terminal  *Palette
+}
+
 // Resolve builds the palette of a theme. wall is the palette extracted from
 // the wallpaper; when it is nil a wallpaper theme falls back to Mango.
 func (c Catalog) Resolve(slug string, wall *Palette) (Palette, error) {
+	return c.ResolveSources(slug, Sources{Wallpaper: wall})
+}
+
+// ResolveSources builds the palette of a theme from the given dynamic
+// sources. A wallpaper theme without a picture falls back to Mango; a
+// terminal theme without a detected palette falls back to the terminal's own
+// ANSI colours.
+func (c Catalog) ResolveSources(slug string, src Sources) (Palette, error) {
 	ch, err := c.chain(slug)
 	if err != nil {
 		return Mango(), err
 	}
 	root := ch[len(ch)-1]
 	var p Palette
-	switch {
-	case root.dynamic && wall != nil:
-		p = wall.Clone()
-	case root.dynamic:
-		p = Mango()
+	switch root.kind {
+	case DynamicWallpaper:
+		if src.Wallpaper != nil {
+			p = src.Wallpaper.Clone()
+		} else {
+			p = Mango()
+		}
+	case DynamicTerminal:
+		if src.Terminal != nil {
+			p = src.Terminal.Clone()
+		} else {
+			p = terminalPalette()
+		}
 	default:
-		p = root.palette.Clone()
+		if root.palette != nil {
+			p = root.palette.Clone()
+		} else {
+			p = Mango()
+		}
 	}
 	// Apply overrides from the root outwards, so the requested theme wins.
 	for i := len(ch) - 1; i >= 0; i-- {
@@ -330,7 +405,8 @@ func Merge(base Catalog, custom []Theme) Catalog {
 	for _, t := range custom {
 		if i := out.Index(t.Slug); i >= 0 {
 			t.palette = out[i].palette
-			t.dynamic = out[i].dynamic
+			t.kind = out[i].kind
+			t.terminalSource = out[i].terminalSource
 			t.Extends = ""
 			if t.Name == t.Slug {
 				t.Name = out[i].Name

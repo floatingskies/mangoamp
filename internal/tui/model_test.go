@@ -35,14 +35,23 @@ func TestNavigationAndSelection(t *testing.T) {
 	if got := m.selected(); got != 0 {
 		t.Fatalf("initial selection = %d, want 0", got)
 	}
-	m.Update(keyRunes("j"))
-	m.Update(keyRunes("j"))
+	// K goes forward and J goes back, because J comes before K.
+	m.Update(keyRunes("k"))
+	m.Update(keyRunes("k"))
 	if got := m.selected(); got != 2 {
-		t.Errorf("after j j selection = %d, want 2", got)
+		t.Errorf("after k k selection = %d, want 2", got)
+	}
+	m.Update(keyRunes("j"))
+	if got := m.selected(); got != 1 {
+		t.Errorf("after j selection = %d, want 1", got)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	if got := m.selected(); got != 0 {
+		t.Errorf("after up selection = %d, want 0", got)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	if got := m.selected(); got != 1 {
-		t.Errorf("after up selection = %d, want 1", got)
+		t.Errorf("after down selection = %d, want 1", got)
 	}
 	m.Update(keyRunes("G"))
 	if last := len(m.all) - 1; m.selected() != last {
@@ -199,13 +208,17 @@ func TestPlaylistFocusAndSongs(t *testing.T) {
 		t.Errorf("playlist window missing from the view:\n%s", view)
 	}
 
-	m.Update(keyRunes("j"))
+	m.Update(keyRunes("k"))
 	if e, _ := m.selectedTrack(); e.Title != "Aso — Seasons" {
 		t.Errorf("selected song = %q, want the older one", e.Title)
 	}
 	m.Update(keyRunes("f"))
 	if !m.cfg.IsTrackFavorite(trackKey("Aso — Seasons")) {
 		t.Error("f in the playlist should pick the song")
+	}
+	m.Update(keyRunes("j"))
+	if e, _ := m.selectedTrack(); e.Title != "Juno — Ripe" {
+		t.Errorf("selected song after j = %q, want the newer one", e.Title)
 	}
 	cfg, _, err := config.Load()
 	if err != nil {

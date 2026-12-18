@@ -103,6 +103,13 @@ type Model struct {
 	wallGen      int    // bumps when the theme changes
 	wallErr      string // last wallpaper error shown, to avoid repeats
 	wallAnnounce bool   // say which picture was read once it arrives
+
+	termPal      *theme.Palette // palette read from the terminal or GTK theme
+	termSource   string
+	termName     string
+	termGen      int    // bumps when the theme changes
+	termErr      string // last terminal palette error shown, to avoid repeats
+	termAnnounce bool   // say which terminal palette was read once it arrives
 }
 
 type (
@@ -118,6 +125,12 @@ type (
 		err error
 	}
 	volumeCommitMsg struct{ gen int }
+	terminalMsg     struct {
+		gen    int
+		scheme theme.TerminalScheme
+		err    error
+	}
+	terminalTickMsg struct{ gen int }
 	quitMsg         struct{}
 )
 
@@ -189,6 +202,9 @@ func (m *Model) Attach(p *tea.Program) { m.program = p }
 func (m *Model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tickCmd(tickEvery)}
 	if cmd := m.wallpaperCmd(); cmd != nil {
+		cmds = append(cmds, cmd)
+	}
+	if cmd := m.terminalCmd(); cmd != nil {
 		cmds = append(cmds, cmd)
 	}
 	if m.autoPlay {
@@ -286,6 +302,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case wallpaperTickMsg:
 		return m, m.handleWallpaperTick(msg)
 
+	case terminalMsg:
+		return m, m.handleTerminal(msg)
+
+	case terminalTickMsg:
+		return m, m.handleTerminalTick(msg)
+
 	case quitMsg:
 		m.quit()
 		return m, tea.Quit
@@ -353,10 +375,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.filter = ""
 			m.refilter("")
 		}
-	case "j", "down", "ctrl+n":
-		m.moveFocused(1)
-	case "k", "up", "ctrl+p":
+	// J goes back and K goes forward, because J comes before K in the
+	// alphabet. The arrow keys keep their usual up/down direction.
+	case "j", "up", "ctrl+p":
 		m.moveFocused(-1)
+	case "k", "down", "ctrl+n":
+		m.moveFocused(1)
 	case "g", "home":
 		if m.pane == paneTracks {
 			m.trackCur, m.trackOff = 0, 0

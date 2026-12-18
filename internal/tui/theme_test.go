@@ -159,6 +159,35 @@ func TestWallpaperErrorShownOnce(t *testing.T) {
 	}
 }
 
+func TestTerminalThemeApplies(t *testing.T) {
+	prev := loadTerminalPalette
+	loadTerminalPalette = func(_ context.Context, source string) (theme.TerminalScheme, error) {
+		if source != "konsole" {
+			t.Errorf("source = %q, want konsole", source)
+		}
+		pal := theme.Mango()
+		pal.Accent = theme.Same("#123456")
+		return theme.TerminalScheme{Name: "Nord", Source: "konsole", Palette: pal}, nil
+	}
+	t.Cleanup(func() { loadTerminalPalette = prev })
+
+	m := themeModel(t, config.Config{Theme: theme.KonsoleSlug}, nil)
+	cmd := m.terminalCmd()
+	if cmd == nil {
+		t.Fatal("a terminal theme should read the terminal palette")
+	}
+	_, next := m.Update(cmd())
+	if colMango.Dark != "#123456" {
+		t.Errorf("accent = %q, want the terminal palette's", colMango.Dark)
+	}
+	if m.termSource != "konsole" || m.termName != "Nord" {
+		t.Errorf("terminal palette = %q / %q", m.termSource, m.termName)
+	}
+	if next == nil {
+		t.Fatal("the next terminal palette check should be scheduled")
+	}
+}
+
 func TestEveryThemeRenders(t *testing.T) {
 	m := themeModel(t, config.Config{}, nil)
 	for range m.themes {

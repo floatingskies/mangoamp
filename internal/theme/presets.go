@@ -152,13 +152,25 @@ func builtin(slug, name string, pal Palette) Theme {
 	return Theme{Slug: slug, Name: name, Source: "built-in", palette: &pal}
 }
 
+func terminalBuiltin(slug, name, source string) Theme {
+	return Theme{Slug: slug, Name: name, Source: "built-in", kind: DynamicTerminal, terminalSource: source}
+}
+
 // Builtins returns the presets in the order the theme key cycles them.
-// "wallpaper" builds its palette from the desktop background.
+// "wallpaper" builds its palette from the desktop background. The terminal
+// themes read the active palette of Konsole, GNOME Terminal, Ptyxis,
+// Velocitty, or the GTK theme; "terminal" picks the one in use and falls back
+// to the terminal's own ANSI colours.
 func Builtins() Catalog {
 	return Catalog{
 		builtin(DefaultSlug, "Mango", Mango()),
-		{Slug: WallpaperSlug, Name: "Wallpaper", Source: "built-in", dynamic: true},
-		builtin(TerminalSlug, "Terminal", terminalPalette()),
+		{Slug: WallpaperSlug, Name: "Wallpaper", Source: "built-in", kind: DynamicWallpaper},
+		terminalBuiltin(TerminalSlug, "Terminal", "auto"),
+		terminalBuiltin(KonsoleSlug, "Konsole", "konsole"),
+		terminalBuiltin(GNOMETerminalSlug, "GNOME Terminal", "gnome-terminal"),
+		terminalBuiltin(PtyxisSlug, "Ptyxis", "ptyxis"),
+		terminalBuiltin(VelocittySlug, "Velocitty", "velocitty"),
+		terminalBuiltin(GTKSlug, "GTK", "gtk"),
 		builtin("catppuccin", "Catppuccin", catppuccin()),
 		builtin("gruvbox", "Gruvbox", gruvbox()),
 		builtin("nord", "Nord", nord()),

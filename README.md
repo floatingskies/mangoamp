@@ -16,7 +16,7 @@ never restarts for a volume change.
 
 ```
 ┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
-  MANGOAMP  v0.3.1  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+  MANGOAMP  v0.4.0  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
 ┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
 ┃  02 Meditative                ambient  ┃ ┃                                                       ┃
@@ -78,7 +78,7 @@ from GitHub, verifies its checksum, and drops the `mangoamp` binary in
 `~/.local/bin`. Pin a version or choose a directory with:
 
 ```sh
-MANGOAMP_VERSION=v0.3.1 \
+MANGOAMP_VERSION=v0.4.0 \
 MANGOAMP_INSTALL_DIR="$HOME/bin" \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh)"
 ```
@@ -164,7 +164,7 @@ key binding.
 | `space` / `enter` | tune in, pause, resume |
 | `s` | stop the stream |
 | `tab` | move the keys between channels and playlist |
-| `j` `k` / arrows | move in the focused window |
+| `j` `k` / arrows | move in the focused window (`j` back, `k` forward) |
 | `x` | grow or shrink the playlist |
 | `1`-`9` | tune the nth channel at once |
 | `[` `]` | previous / next station |
@@ -189,7 +189,7 @@ key binding.
 | `--play` | start playing as soon as Mangoamp opens |
 | `--volume <0-100>` | initial volume (otherwise remembered) |
 | `--player <mpv\|ffplay\|mplayer>` | force an audio backend |
-| `--theme <name>` | colour theme for this run (`wallpaper`, `nord`, a file theme...) |
+| `--theme <name>` | colour theme for this run (`wallpaper`, `terminal`, `konsole`, `ptyxis`, `gnome-terminal`, `velocitty`, `gtk`, `nord`, a file theme...) |
 | `--themes` | list the colour themes and exit |
 | `--doctor` | check audio, config, and stations, then exit |
 | `--version` | print the version and exit |
@@ -308,7 +308,12 @@ run; `mangoamp --themes` lists them.
 | --- | --- |
 | `mango` | the original ripe-mango palette (default) |
 | `wallpaper` | taken from your desktop background |
-| `terminal` | the terminal's own 16 ANSI colours, so it follows Omarchy, pywal, wallust... |
+| `terminal` | the palette of the terminal in use, or its 16 ANSI colours as a fallback |
+| `konsole` | the active Konsole profile colour scheme |
+| `gnome-terminal` | the default GNOME Terminal profile palette |
+| `ptyxis` | the active Ptyxis palette |
+| `velocitty` | the active Velocitty palette (Linux Mint 27) |
+| `gtk` | colours from the active GTK theme (`@define-color`) |
 | `catppuccin` | Latte on light terminals, Mocha on dark ones |
 | `gruvbox` | Gruvbox light / dark |
 | `nord` | Nord |
@@ -317,6 +322,18 @@ run; `mangoamp --themes` lists them.
 Every theme has a light and a dark half; Mangoamp picks the half that
 matches the terminal background. `mangoamp --themes` shows a colour swatch
 next to each name, so you can see a palette before you pick it.
+
+### Colours from your terminal and GTK theme
+
+The `terminal` theme follows the terminal you are running in. It reads the
+active palette from Konsole, GNOME Terminal, Ptyxis, or Velocitty, then the
+GTK theme colours, and falls back to the terminal's own 16 ANSI colours when
+none can be read. Pick a source directly with `--theme konsole`,
+`--theme gnome-terminal`, `--theme ptyxis`, `--theme velocitty`, or
+`--theme gtk`. Set `MANGOAMP_TERMINAL_SCHEME=konsole` (or another source) to
+force one for the `terminal` theme. The palette is checked every 30 seconds,
+so changing your terminal scheme repaints Mangoamp too. `mangoamp --doctor`
+shows which palette was found.
 
 Each station also keeps its own accent colour. The playing station wears it
 in the line-up, on its dot, on the *ON AIR* name, and on the `STATION` line of

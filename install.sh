@@ -4,10 +4,10 @@
 #   curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 #
 # Environment:
-#   MANGOAMP_VERSION      pin a release tag (e.g. v0.3.1)
+#   MANGOAMP_VERSION      pin a release tag (e.g. v0.4.0)
 #
 # Without MANGOAMP_VERSION the installer follows the GitHub release marked
-# "latest". Tag v* releases set that marker, so a stable v0.3.1 wins over the
+# "latest". Tag v* releases set that marker, so a stable v0.4.0 wins over the
 # moving development pre-release. If the lookup fails it uses FALLBACK_VERSION
 # below, which is the same stable release.
 #   MANGOAMP_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
@@ -18,8 +18,8 @@ set -eu
 
 REPO="floatingskies/mangoamp"
 BIN="mangoamp"
-# Used only when the "latest" lookup fails, so the installer still gets v0.3.1.
-FALLBACK_VERSION="v0.3.1"
+# Used only when the "latest" lookup fails, so the installer still gets v0.4.0.
+FALLBACK_VERSION="v0.4.0"
 
 say() { printf '%s\n' "$*"; }
 err() { printf 'mangoamp: %s\n' "$*" >&2; exit 1; }
@@ -65,7 +65,7 @@ esac
 
 # --- downloader -------------------------------------------------------------
 if have curl; then
-	fetch() { curl -fsSL "$1" -o "$2"; }
+	fetch() { curl --proto '=https' --tlsv1.2 -fsSL "$1" -o "$2"; }
 elif have wget; then
 	fetch() { wget -qO "$2" "$1"; }
 else
@@ -75,7 +75,7 @@ fi
 # --- resolve the latest release (no jq needed) ------------------------------
 version="${MANGOAMP_VERSION:-}"
 if [ -z "$version" ] && have curl; then
-	version="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+	version="$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' \
 		"https://github.com/$REPO/releases/latest" 2>/dev/null | sed 's#.*/tag/##')"
 fi
 [ -n "$version" ] || version="$FALLBACK_VERSION"
@@ -112,7 +112,8 @@ if fetch "https://github.com/$REPO/releases/download/$version/checksums.txt" "$t
 		elif have shasum; then
 			got="$(shasum -a 256 "$tmp/$asset" | awk '{ print $1 }')"
 		fi
-		if [ -n "$got" ] && [ "$got" != "$want" ]; then
+		[ -n "$got" ] || err "no sha256sum or shasum found to verify $asset"
+		if [ "$got" != "$want" ]; then
 			err "checksum mismatch for $asset"
 		fi
 	fi

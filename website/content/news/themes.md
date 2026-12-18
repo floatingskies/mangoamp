@@ -2,7 +2,7 @@
 title: "Colour themes, and palettes from your wallpaper"
 date: "2026-12-14"
 tags: [themes, wallpaper]
-summary: "Seven presets, your own JSON themes, and a theme that paints itself with the colours of your desktop background."
+summary: "Twelve presets, terminal and GTK palettes, your own JSON themes, and a theme that paints itself with the colours of your desktop background."
 ---
 
 Mangoamp can change its colours. Press `t` to cycle, or `T` to go back. The
@@ -12,7 +12,12 @@ choice is saved in `config.json`.
 | --- | --- |
 | `mango` | the original ripe-mango palette (default) |
 | `wallpaper` | taken from your desktop background |
-| `terminal` | the terminal's own 16 ANSI colours, so it follows Omarchy, pywal, wallust |
+| `terminal` | the palette of the terminal in use, or its 16 ANSI colours as a fallback |
+| `konsole` | the active Konsole profile colour scheme |
+| `gnome-terminal` | the default GNOME Terminal profile palette |
+| `ptyxis` | the active Ptyxis palette |
+| `velocitty` | the active Velocitty palette (Linux Mint 27) |
+| `gtk` | colours from the active GTK theme |
 | `catppuccin` | Latte on light terminals, Mocha on dark ones |
 | `gruvbox` | Gruvbox light / dark |
 | `nord` | Nord |
@@ -20,6 +25,17 @@ choice is saved in `config.json`.
 
 Every theme has a light and a dark half, and Mangoamp picks the half that
 matches the terminal background.
+
+## Terminal and GTK palettes
+
+The `terminal` theme follows the terminal you are running in. It reads the
+active palette from Konsole, GNOME Terminal, Ptyxis, or Velocitty, then the
+GTK theme colours, and falls back to the terminal's own 16 ANSI colours when
+none can be read. You can also pick a source directly with `--theme konsole`,
+`--theme gnome-terminal`, `--theme ptyxis`, `--theme velocitty`, or
+`--theme gtk`. The palette is checked every 30 seconds, so changing your
+terminal scheme repaints Mangoamp too. `mangoamp --doctor` shows which
+palette was found.
 
 ## Your own themes
 
