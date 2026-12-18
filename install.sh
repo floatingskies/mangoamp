@@ -4,12 +4,12 @@
 #   curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 #
 # Environment:
-#   MANGOAMP_VERSION      pin a release tag (e.g. v0.5.0)
+#   MANGOAMP_VERSION      pin a release tag (e.g. v0.5.3)
 #   MANGOAMP_EDITION      tui (terminal) or gtk (desktop window); when unset,
 #                         an interactive run asks which one to install.
 #
 # Without MANGOAMP_VERSION the installer follows the GitHub release marked
-# "latest". Tag v* releases set that marker, so a stable v0.5.0 wins over the
+# "latest". Tag v* releases set that marker, so a stable v0.5.3 wins over the
 # moving development pre-release. If the lookup fails it uses FALLBACK_VERSION
 # below, which is the same stable release.
 #   MANGOAMP_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
@@ -20,8 +20,8 @@ set -eu
 
 REPO="floatingskies/mangoamp"
 BIN="mangoamp"
-# Used only when the "latest" lookup fails, so the installer still gets v0.5.0.
-FALLBACK_VERSION="v0.5.0"
+# Used only when the "latest" lookup fails, so the installer still gets v0.5.3.
+FALLBACK_VERSION="v0.5.3"
 
 say() { printf '%s\n' "$*"; }
 err() { printf 'mangoamp: %s\n' "$*" >&2; exit 1; }
@@ -172,14 +172,21 @@ fi
 say "installed $dir/$bin_name"
 
 if [ "$edition" = gtk ]; then
-	# Desktop entry in the local applications folder. The icon is the mango
-	# emoji, as requested for this edition's launcher.
+	# Desktop entry and freedesktop icon in the user's data folders. The
+	# desktop file name matches the GTK application id so Wayland docks, panels
+	# and the GNOME dash match the window to its icon.
 	share="${XDG_DATA_HOME:-$HOME/.local/share}"
 	apps="$share/applications"
-	mkdir -p "$apps" || err "cannot create $apps"
-	desktop="$apps/mangoamp.desktop"
-	if [ -f "$tmp/mangoamp.desktop" ]; then
-		sed "s|^Exec=.*|Exec=\"$dir/mangoamp-gui\"|" "$tmp/mangoamp.desktop" >"$desktop"
+	icons="$share/icons"
+	mkdir -p "$apps" "$icons" || err "cannot create $apps or $icons"
+	desktop="$apps/io.github.floatingskies.Mangoamp.desktop"
+	# Drop the launcher installed by releases before 0.5.3.
+	rm -f "$apps/mangoamp.desktop"
+	if [ -d "$tmp/icons" ]; then
+		cp -R "$tmp/icons/." "$icons/" || err "cannot install icons"
+	fi
+	if [ -f "$tmp/io.github.floatingskies.Mangoamp.desktop" ]; then
+		sed "s|^Exec=.*|Exec=\"$dir/mangoamp-gui\"|" "$tmp/io.github.floatingskies.Mangoamp.desktop" >"$desktop"
 	else
 		cat >"$desktop" <<EOF
 [Desktop Entry]
@@ -189,18 +196,22 @@ Name=Mangoamp
 GenericName=Radio Player
 Comment=An always-on radio of ripe channels
 Exec="$dir/mangoamp-gui"
-Icon=🥭
+Icon=mangoamp
 Terminal=false
 Categories=AudioVideo;Audio;Player;
-Keywords=radio;music;stream;mangoamp;
+Keywords=radio;music;stream;
 StartupNotify=true
 StartupWMClass=mangoamp-gui
 EOF
 	fi
 	chmod 0644 "$desktop" || err "cannot write $desktop"
-	say "installed $desktop (icon 🥭)"
+	say "installed $desktop"
+	say "installed mangoamp icons in $icons/hicolor"
 	if have update-desktop-database; then
 		update-desktop-database "$apps" >/dev/null 2>&1 || true
+	fi
+	if have gtk-update-icon-cache; then
+		gtk-update-icon-cache -f -t "$icons/hicolor" >/dev/null 2>&1 || true
 	fi
 fi
 

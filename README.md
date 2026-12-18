@@ -16,7 +16,7 @@ never restarts for a volume change.
 
 ```
 ┏━[ MANGOAMP ]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ● LIVE 128kbps ━┓
-  MANGOAMP  v0.5.0  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
+  MANGOAMP  v0.5.3  ·  ripe radio · 44 stations          ♪ StreamBeats — Mango Sunset (Extended Mix)
 ┏━ CHANNELS · 14 ━━━━━━━━━━━━━━━━━━━━━━━━┓ ┏━ ON AIR ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃● 01 Lofi                        chill  ┃ ┃● LIVE                                         128 kbps┃
 ┃  02 Meditative                ambient  ┃ ┃                                                       ┃
@@ -88,8 +88,10 @@ the binary in `~/.local/bin`.
   `mangoamp-gui`
 
 The GTK edition also installs a local desktop entry at
-`~/.local/share/applications/mangoamp.desktop` whose icon is the mango emoji
-(`Icon=🥭`).
+`~/.local/share/applications/io.github.floatingskies.Mangoamp.desktop` and a
+freedesktop icon theme entry (`mangoamp`) rendered from the mango emoji into
+PNG sizes from 16×16 to 512×512, so panels, docks and the GNOME dash show the
+same mango icon on X11 and Wayland.
 
 When no terminal is attached (for example `curl ... | sh`) the installer
 chooses TUI. Set `MANGOAMP_EDITION=tui` or `MANGOAMP_EDITION=gtk` to skip the
@@ -97,7 +99,7 @@ question, pin a version, or choose a directory with:
 
 ```sh
 MANGOAMP_EDITION=gtk \
-MANGOAMP_VERSION=v0.5.0 \
+MANGOAMP_VERSION=v0.5.3 \
 MANGOAMP_INSTALL_DIR="$HOME/bin" \
   sh -c "$(curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh)"
 ```
@@ -155,7 +157,7 @@ Debian/Ubuntu, `gtk4 libadwaita` on Arch):
 make build-gui      # cargo build --release --manifest-path gui/Cargo.toml
 make test-gui       # cargo test
 make gui            # open the window
-make install-gui    # binary + local .desktop entry with the 🥭 icon
+make install-gui    # binary + .desktop entry + freedesktop mango icon
 ```
 
 `mangoamp-gui` follows the desktop's light or dark colour scheme with a full
@@ -170,9 +172,15 @@ GUI keys match the TUI: `space` play/pause, `enter` tune in or favorite the
 selected song, `s` stop, `f` favorite, `m` mute, `-`/`+` volume, `r` surprise
 station, `[`/`]` previous/next, `1`-`9` quick tune, `/` find, `b` show/hide
 the music browser, `o` organized/random order, `t`/`T` cycle themes (Mango,
-Catppuccin, Gruvbox, Nord, Tokyo Night), `tab` switch panes, `j`/`k` or arrows
-move, `g`/`G` first/last, and `?` opens the key sheet. The tooltip of each
-button also shows its key.
+Wallpaper, Catppuccin, Gruvbox, Nord, Tokyo Night), `tab` switch panes, `j`/`k`
+or arrows move, `g`/`G` first/last, and `?` opens the key sheet. The tooltip
+of each button also shows its key.
+
+The Wallpaper theme in the window uses the same detection and palette
+extraction as the TUI (see [Colours from the wallpaper](#colours-from-the-wallpaper)):
+it reads the desktop background, checks for changes every 30 seconds, and
+falls back to Mango with a notice when no wallpaper can be found. Set
+`MANGOAMP_WALLPAPER=/path/to/image` to pick the image yourself.
 
 `mangoamp-gui` accepts `--station <slug|name|number>`, `--play`, `--player
 <mpv|ffplay|mplayer>`, `--version`, and `--help`. Pause and live song titles

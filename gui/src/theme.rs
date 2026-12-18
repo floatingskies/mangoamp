@@ -1,6 +1,14 @@
 //! Colour themes shared with the TUI, each with a complete light and dark
 //! palette. The GUI follows the desktop's colour-scheme preference and picks
 //! the matching half of the palette, so widgets never mix the two modes.
+//!
+//! The `wallpaper` entry is a placeholder: the actual palette comes from the
+//! desktop background (see `wallpaper.rs`). Before it is extracted, or when
+//! no wallpaper can be found, it falls back to the Mango colours.
+
+use serde::{Deserialize, Serialize};
+
+pub const WALLPAPER_SLUG: &str = "wallpaper";
 
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
@@ -28,7 +36,7 @@ pub struct ThemeDef {
 }
 
 /// Resolved colours for one theme in light or dark mode.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Palette {
     pub name: String,
     #[allow(dead_code)]
@@ -225,7 +233,13 @@ pub fn themes() -> Vec<ThemeDef> {
             viz: ["#F7768E", "#FF9E64", "#E0AF68", "#9ECE6A", "#7DCFFF"],
         },
     };
-    vec![mango, catppuccin, gruvbox, nord, tokyo]
+    let wallpaper = ThemeDef {
+        slug: WALLPAPER_SLUG,
+        name: "Wallpaper",
+        light: mango.light,
+        dark: mango.dark,
+    };
+    vec![mango, wallpaper, catppuccin, gruvbox, nord, tokyo]
 }
 
 /// Finds a theme by slug; TUI-only dynamic themes fall back to Mango.
@@ -259,6 +273,58 @@ pub fn mix(a: &str, b: &str, t: f64) -> String {
     hex(f(ar, br), f(ag, bg), f(ab, bb))
 }
 
+/// Raw role colours for one mode, as used to resolve a complete palette.
+#[derive(Clone, Debug)]
+pub struct RawColors {
+    pub accent: String,
+    pub second: String,
+    pub border: String,
+    pub muted: String,
+    pub faint: String,
+    pub text: String,
+    pub live: String,
+    pub selected_bg: String,
+    pub selected_fg: String,
+    pub title_fg: String,
+    pub viz: Vec<String>,
+}
+
+/// Turns raw role colours into a complete palette with derived surfaces.
+pub fn resolve_palette(name: &str, dark: bool, raw: &RawColors) -> Palette {
+    // Window and panel surfaces follow the same scheme as the palette:
+    // light uses the paper title colour, dark uses the deep title colour.
+    let bg = raw.title_fg.clone();
+    let surface = raw.selected_bg.clone();
+    let panel = mix(&bg, &surface, if dark { 0.42 } else { 0.38 });
+    let hover = mix(&surface, &raw.text, if dark { 0.10 } else { 0.09 });
+    let selected_bg = mix(&raw.selected_bg, &raw.accent, if dark { 0.20 } else { 0.16 });
+    let description = mix(&raw.text, &raw.muted, 0.35);
+    let scrollbar = mix(&raw.muted, &bg, 0.45);
+    let accent_hover = mix(&raw.accent, &raw.text, if dark { 0.18 } else { 0.14 });
+    Palette {
+        name: name.to_string(),
+        dark,
+        accent: raw.accent.clone(),
+        accent_hover,
+        second: raw.second.clone(),
+        border: raw.border.clone(),
+        muted: raw.muted.clone(),
+        faint: raw.faint.clone(),
+        text: raw.text.clone(),
+        live: raw.live.clone(),
+        selected_bg,
+        selected_fg: raw.selected_fg.clone(),
+        title_fg: raw.title_fg.clone(),
+        bg,
+        panel,
+        surface,
+        hover,
+        description,
+        scrollbar,
+        viz: raw.viz.clone(),
+    }
+}
+
 /// Resolves a theme in light or dark mode into a complete palette.
 pub fn palette(slug: &str, dark: bool) -> Palette {
     let list = themes();
@@ -267,38 +333,20 @@ pub fn palette(slug: &str, dark: bool) -> Palette {
         .find(|t| t.slug.eq_ignore_ascii_case(slug))
         .unwrap_or(&list[0]);
     let raw = if dark { def.dark } else { def.light };
-    // Window and panel surfaces follow the same scheme as the palette:
-    // light uses the paper title colour, dark uses the deep title colour.
-    let bg = raw.title_fg.to_string();
-    let surface = raw.selected_bg.to_string();
-    let panel = mix(&bg, &surface, if dark { 0.42 } else { 0.38 });
-    let hover = mix(&surface, raw.text, if dark { 0.10 } else { 0.09 });
-    let selected_bg = mix(raw.selected_bg, raw.accent, if dark { 0.20 } else { 0.16 });
-    let description = mix(raw.text, raw.muted, 0.35);
-    let scrollbar = mix(raw.muted, &bg, 0.45);
-    let accent_hover = mix(raw.accent, raw.text, if dark { 0.18 } else { 0.14 });
-    Palette {
-        name: def.name.to_string(),
-        dark,
+    let colors = RawColors {
         accent: raw.accent.to_string(),
-        accent_hover,
         second: raw.second.to_string(),
         border: raw.border.to_string(),
         muted: raw.muted.to_string(),
         faint: raw.faint.to_string(),
         text: raw.text.to_string(),
         live: raw.live.to_string(),
-        selected_bg,
+        selected_bg: raw.selected_bg.to_string(),
         selected_fg: raw.selected_fg.to_string(),
         title_fg: raw.title_fg.to_string(),
-        bg,
-        panel,
-        surface,
-        hover,
-        description,
-        scrollbar,
         viz: raw.viz.iter().map(|s| s.to_string()).collect(),
-    }
+    };
+    resolve_palette(def.name, dark, &colors)
 }
 
 /// Full stylesheet for one palette. Every widget the app shows is styled,
@@ -637,8 +685,10 @@ mod tests {
 
     #[test]
     fn unknown_theme_falls_back_to_mango() {
-        assert_eq!(palette("wallpaper", true).name, "Mango");
-        assert_eq!(theme_index("nord"), Some(3));
+        assert_eq!(palette("nope", true).name, "Mango");
+        assert_eq!(theme_index("wallpaper"), Some(1));
+        assert_eq!(palette("wallpaper", true).name, "Wallpaper");
+        assert_eq!(theme_index("nord"), Some(4));
         assert_eq!(theme_index("nope"), None);
     }
 }

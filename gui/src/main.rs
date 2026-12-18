@@ -5,6 +5,7 @@ mod config;
 mod player;
 mod stations;
 mod theme;
+mod wallpaper;
 
 use gtk::prelude::*;
 use gtk4 as gtk;
@@ -55,6 +56,7 @@ struct State {
     theme_idx: usize,
     dark: bool,
     pal: theme::Palette,
+    wallpaper: Option<wallpaper::WallpaperPalettes>,
     browser_random: bool,
     browser_order: Vec<usize>,
     sidebar_shown: bool,
@@ -131,6 +133,11 @@ struct Ui {
     vol_gen: Cell<u64>,
     updating_list: Cell<bool>,
     meta_at: RefCell<Instant>,
+    wallpaper_rx: RefCell<Option<std::sync::mpsc::Receiver<Result<wallpaper::WallpaperPalettes, String>>>>,
+    wallpaper_loading: Cell<bool>,
+    wallpaper_checked: Cell<Instant>,
+    wallpaper_announce: Cell<bool>,
+    wallpaper_warned: Cell<bool>,
 }
 
 fn parse_hex(s: &str) -> (f64, f64, f64) {
@@ -284,14 +291,103 @@ impl Ui {
 
     /// Reloads the full stylesheet for the current theme and light/dark mode.
     fn apply_theme(self: &Rc<Self>) {
-        let (slug, dark) = {
+        let (slug, dark, wall) = {
             let st = self.state.borrow();
-            (theme::themes()[st.theme_idx].slug.to_string(), st.dark)
+            (
+                theme::themes()[st.theme_idx].slug.to_string(),
+                st.dark,
+                st.wallpaper.clone(),
+            )
         };
-        let pal = theme::palette(&slug, dark);
+        let pal = if slug == theme::WALLPAPER_SLUG {
+            match wall {
+                Some(w) => w.for_dark(dark),
+                None => theme::palette(&slug, dark),
+            }
+        } else {
+            theme::palette(&slug, dark)
+        };
         self.provider.load_from_data(&theme::css(&pal));
         self.state.borrow_mut().pal = pal;
         self.visualizer.queue_draw();
+    }
+
+    fn wallpaper_active(&self) -> bool {
+        theme::themes()[self.state.borrow().theme_idx].slug == theme::WALLPAPER_SLUG
+    }
+
+    /// Reads the desktop wallpaper off the UI thread and applies its palette
+    /// when the wallpaper theme is active.
+    fn refresh_wallpaper(self: &Rc<Self>, announce: bool) {
+        if announce {
+            self.wallpaper_announce.set(true);
+        }
+        if self.wallpaper_loading.replace(true) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        *self.wallpaper_rx.borrow_mut() = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(wallpaper::load());
+        });
+        let ui_c = self.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
+            let result = {
+                let mut slot = ui_c.wallpaper_rx.borrow_mut();
+                let Some(rx) = slot.as_ref() else {
+                    return gtk::glib::ControlFlow::Break;
+                };
+                match rx.try_recv() {
+                    Ok(r) => {
+                        *slot = None;
+                        Some(r)
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => None,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        *slot = None;
+                        Some(Err("wallpaper loader stopped".to_string()))
+                    }
+                }
+            };
+            let Some(result) = result else {
+                return gtk::glib::ControlFlow::Continue;
+            };
+            ui_c.wallpaper_loading.set(false);
+            let announce = ui_c.wallpaper_announce.replace(false);
+            match result {
+                Ok(w) => {
+                    let changed = ui_c
+                        .state
+                        .borrow()
+                        .wallpaper
+                        .as_ref()
+                        .map(|old| old.key != w.key)
+                        .unwrap_or(true);
+                    let active = ui_c.wallpaper_active();
+                    let dark = ui_c.state.borrow().dark;
+                    ui_c.state.borrow_mut().wallpaper = Some(w.clone());
+                    if active && changed {
+                        ui_c.apply_theme();
+                    }
+                    if announce || (active && changed && !w.cached) {
+                        let mode = if dark { "dark" } else { "light" };
+                        ui_c.set_status(&format!("Wallpaper · {} · {mode} mode", w.source));
+                    }
+                }
+                Err(e) => {
+                    if announce || !ui_c.wallpaper_warned.replace(true) {
+                        if e.starts_with("no wallpaper found") {
+                            ui_c.set_status(
+                                "Wallpaper not found · set MANGOAMP_WALLPAPER=/path/to/image",
+                            );
+                        } else {
+                            ui_c.set_status(&format!("Wallpaper: {e}"));
+                        }
+                    }
+                }
+            }
+            gtk::glib::ControlFlow::Break
+        });
     }
 
     fn cycle_theme(self: &Rc<Self>, dir: i32) {
@@ -308,6 +404,10 @@ impl Ui {
             self.set_status(&format!("config: {e}"));
         }
         self.apply_theme();
+        if slug == theme::WALLPAPER_SLUG {
+            self.wallpaper_checked.set(Instant::now());
+            self.refresh_wallpaper(true);
+        }
         let (name, dark) = {
             let st = self.state.borrow();
             (st.pal.name.clone(), st.dark)
@@ -1198,6 +1298,14 @@ impl Ui {
             let mut st = self.state.borrow_mut();
             st.frame += 1;
         }
+        // Wallpaper changes are picked up every 30 seconds, as in the TUI.
+        if self.wallpaper_active()
+            && !self.wallpaper_loading.get()
+            && self.wallpaper_checked.get().elapsed() >= Duration::from_secs(30)
+        {
+            self.wallpaper_checked.set(Instant::now());
+            self.refresh_wallpaper(false);
+        }
         // Elapsed clock.
         let elapsed = self.state.borrow().elapsed();
         self.elapsed
@@ -1633,7 +1741,16 @@ fn build_ui(
     let cfg = config::load();
     let dark = adw::StyleManager::default().is_dark();
     let theme_idx = theme::theme_index(&cfg.theme()).unwrap_or(0);
-    let pal = theme::palette(theme::themes()[theme_idx].slug, dark);
+    let theme_slug = theme::themes()[theme_idx].slug;
+    let initial_wallpaper = if theme_slug == theme::WALLPAPER_SLUG {
+        wallpaper::cached()
+    } else {
+        None
+    };
+    let pal = match &initial_wallpaper {
+        Some(w) => w.for_dark(dark),
+        None => theme::palette(theme_slug, dark),
+    };
 
     let pref = if args.player.is_empty() {
         std::env::var("MANGOAMP_PLAYER").unwrap_or_default()
@@ -1675,6 +1792,7 @@ fn build_ui(
         theme_idx,
         dark,
         pal,
+        wallpaper: initial_wallpaper,
         browser_random: false,
         browser_order: Vec::new(),
         sidebar_shown: true,
@@ -1705,6 +1823,7 @@ fn build_ui(
     let window = ApplicationWindow::builder()
         .application(app)
         .title("Mangoamp")
+        .icon_name("mangoamp")
         .default_width(1060)
         .default_height(740)
         .build();
@@ -1932,9 +2051,17 @@ fn build_ui(
         vol_gen: Cell::new(0),
         updating_list: Cell::new(false),
         meta_at: RefCell::new(Instant::now() - META_POLL),
+        wallpaper_rx: RefCell::new(None),
+        wallpaper_loading: Cell::new(false),
+        wallpaper_checked: Cell::new(Instant::now()),
+        wallpaper_announce: Cell::new(false),
+        wallpaper_warned: Cell::new(false),
     });
 
     ui.apply_theme();
+    if ui.wallpaper_active() {
+        ui.refresh_wallpaper(false);
+    }
 
     // Follow desktop light/dark switches.
     {
@@ -2229,6 +2356,9 @@ fn main() {
 
     let (lineup, notice) = load_lineup();
 
+    gtk::glib::set_prgname(Some("mangoamp-gui"));
+    gtk::glib::set_application_name("Mangoamp");
+
     let app = adw::Application::builder()
         .application_id("io.github.floatingskies.Mangoamp")
         .build();
@@ -2241,6 +2371,24 @@ fn main() {
     app.connect_activate(move |app| {
         if started.replace(true) {
             return;
+        }
+        // Let GTK find the bundled icons when running from the source tree
+        // or unpacked release archive, as well as the installed hicolor theme.
+        gtk::Window::set_default_icon_name("mangoamp");
+        if let Some(display) = gtk::gdk::Display::default() {
+            let icon_theme = gtk::IconTheme::for_display(&display);
+            let dev_assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+            if dev_assets.is_dir() {
+                icon_theme.add_search_path(&dev_assets);
+            }
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(dir) = exe.parent() {
+                    let loose = dir.join("icons");
+                    if loose.is_dir() {
+                        icon_theme.add_search_path(&loose);
+                    }
+                }
+            }
         }
         let list = lineup.borrow_mut().take().unwrap_or_default();
         let n = notice.borrow_mut().take();

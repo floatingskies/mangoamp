@@ -73,9 +73,11 @@ jobs:
           name="mangoamp-gui_${version}_linux_${{ matrix.arch }}"
           mkdir -p dist
           cp gui/target/release/mangoamp-gui dist/
-          cp gui/mangoamp.desktop dist/
-          tar -czf "dist/${name}.tar.gz" -C dist mangoamp-gui mangoamp.desktop
-          rm -f dist/mangoamp-gui dist/mangoamp.desktop
+          cp gui/io.github.floatingskies.Mangoamp.desktop dist/
+          mkdir -p dist/icons
+          cp -R gui/assets/hicolor dist/icons/
+          tar -czf "dist/${name}.tar.gz" -C dist mangoamp-gui io.github.floatingskies.Mangoamp.desktop icons
+          rm -rf dist/mangoamp-gui dist/io.github.floatingskies.Mangoamp.desktop dist/icons
           ls -l dist
 
       - uses: actions/upload-artifact@v4
@@ -170,7 +172,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          sha256sum mangoamp_* > checksums.txt
+          sha256sum mangoamp_* mangoamp-gui_* > checksums.txt
           ls -l
 
       - name: Publish release
