@@ -1,9 +1,9 @@
 # Mangoamp build helpers.
 #
-# Requires Go 1.24+ on PATH.
+# Requires Go 1.26+ on PATH.
 BINARY  := mangoamp
 GUI_BINARY := mangoamp-gui
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.5.3)
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.6.0)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
 .PHONY: all build run doctor test vet fmt tidy install clean release list gui build-gui test-gui install-gui
@@ -38,22 +38,22 @@ install:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o "$$dir/$(BINARY)" .; \
 	echo "installed $$dir/$(BINARY)"
 
-# GTK4 desktop edition (Rust). Needs GTK4 development files.
+# Desktop edition (Go + DemiGlass). Needs Go 1.26 or newer.
 build-gui:
-	MANGOAMP_VERSION="$(patsubst v%,%,$(VERSION))" cargo build --release --manifest-path gui/Cargo.toml
+	go build -trimpath -ldflags "-s -w -X main.version=$(patsubst v%,%,$(VERSION))" -o $(GUI_BINARY) ./gui
 
 test-gui:
-	cargo test --manifest-path gui/Cargo.toml
+	go test ./gui/...
 
 gui: build-gui
-	./gui/target/release/$(GUI_BINARY)
+	./$(GUI_BINARY)
 
 # Install the GUI binary, desktop entry and freedesktop icon.
 install-gui: build-gui
 	@dir="$${GOBIN:-$$HOME/.local/bin}"; share="$${XDG_DATA_HOME:-$$HOME/.local/share}"; \
 	apps="$$share/applications"; icons="$$share/icons"; \
 	mkdir -p "$$dir" "$$apps" "$$icons"; \
-	install -m 0755 gui/target/release/$(GUI_BINARY) "$$dir/$(GUI_BINARY)"; \
+	install -m 0755 $(GUI_BINARY) "$$dir/$(GUI_BINARY)"; \
 	rm -f "$$apps/mangoamp.desktop"; \
 	cp -R gui/assets/hicolor "$$icons/"; \
 	sed "s|^Exec=.*|Exec=\"$$dir/$(GUI_BINARY)\"|" gui/io.github.floatingskies.Mangoamp.desktop > "$$apps/io.github.floatingskies.Mangoamp.desktop"; \
@@ -61,6 +61,7 @@ install-gui: build-gui
 	if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$$apps" >/dev/null 2>&1 || true; fi; \
 	if command -v gtk-update-icon-cache >/dev/null 2>&1; then gtk-update-icon-cache -f -t "$$icons/hicolor" >/dev/null 2>&1 || true; fi; \
 	echo "installed $$dir/$(GUI_BINARY), $$apps/io.github.floatingskies.Mangoamp.desktop and icons in $$icons/hicolor"
+
 # Cross-compile the release archives locally (mirrors the GitHub workflow).
 release:
 	@version="$(VERSION)"; version="$${version#v}"; mkdir -p dist; \
@@ -78,4 +79,4 @@ release:
 	ls -l dist
 
 clean:
-	rm -rf dist $(BINARY)
+	rm -rf dist $(BINARY) $(GUI_BINARY)

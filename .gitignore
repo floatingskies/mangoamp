@@ -2,7 +2,7 @@
 /mangoamp
 /mangoamp.exe
 /dist/
-/gui/target/
+/mangoamp-gui
 
 # Go tooling
 *.test

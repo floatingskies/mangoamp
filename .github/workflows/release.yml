@@ -37,12 +37,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install GTK4 development files
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
 
       - name: Resolve version
         id: ver
@@ -57,24 +55,28 @@ jobs:
           fi
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Build GTK4 GUI
+      - name: Build GUI (Go + DemiGlass)
+        shell: bash
         env:
-          MANGOAMP_VERSION: ${{ steps.ver.outputs.version }}
-        run: cargo build --release --locked --manifest-path gui/Cargo.toml
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          go build -trimpath -ldflags "-s -w -X main.version=${{ steps.ver.outputs.version }}" -o mangoamp-gui ./gui
 
-      - name: Test GTK4 GUI
-        run: cargo test --locked --manifest-path gui/Cargo.toml
+      - name: Test GUI
+        run: go test ./gui/...
 
-      - name: Package GTK4 GUI
+      - name: Package GUI
         shell: bash
         run: |
           set -euo pipefail
           version="${{ steps.ver.outputs.version }}"
           name="mangoamp-gui_${version}_linux_${{ matrix.arch }}"
-          mkdir -p dist
-          cp gui/target/release/mangoamp-gui dist/
-          cp gui/io.github.floatingskies.Mangoamp.desktop dist/
           mkdir -p dist/icons
+          mv mangoamp-gui dist/
+          cp gui/io.github.floatingskies.Mangoamp.desktop dist/
           cp -R gui/assets/hicolor dist/icons/
           tar -czf "dist/${name}.tar.gz" -C dist mangoamp-gui io.github.floatingskies.Mangoamp.desktop icons
           rm -rf dist/mangoamp-gui dist/io.github.floatingskies.Mangoamp.desktop dist/icons

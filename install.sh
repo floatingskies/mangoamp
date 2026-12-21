@@ -4,12 +4,12 @@
 #   curl -fsSL https://raw.githubusercontent.com/floatingskies/mangoamp/main/install.sh | sh
 #
 # Environment:
-#   MANGOAMP_VERSION      pin a release tag (e.g. v0.5.3)
-#   MANGOAMP_EDITION      tui (terminal) or gtk (desktop window); when unset,
-#                         an interactive run asks which one to install.
+#   MANGOAMP_VERSION      pin a release tag (e.g. v0.6.0)
+#   MANGOAMP_EDITION      tui (terminal) or gui (desktop window, Go + DemiGlass);
+#                         when unset, an interactive run asks which one to install.
 #
 # Without MANGOAMP_VERSION the installer follows the GitHub release marked
-# "latest". Tag v* releases set that marker, so a stable v0.5.3 wins over the
+# "latest". Tag v* releases set that marker, so a stable v0.6.0 wins over the
 # moving development pre-release. If the lookup fails it uses FALLBACK_VERSION
 # below, which is the same stable release.
 #   MANGOAMP_INSTALL_DIR  where to put the binary (default: ~/.local/bin)
@@ -20,8 +20,8 @@ set -eu
 
 REPO="floatingskies/mangoamp"
 BIN="mangoamp"
-# Used only when the "latest" lookup fails, so the installer still gets v0.5.3.
-FALLBACK_VERSION="v0.5.3"
+# Used only when the "latest" lookup fails, so the installer still gets v0.6.0.
+FALLBACK_VERSION="v0.6.0"
 
 say() { printf '%s\n' "$*"; }
 err() { printf 'mangoamp: %s\n' "$*" >&2; exit 1; }
@@ -65,13 +65,13 @@ case "$arch" in
 		;;
 esac
 
-# --- edition (TUI or GTK) ---------------------------------------------------
+# --- edition (TUI or GUI) ---------------------------------------------------
 edition="${MANGOAMP_EDITION:-}"
 if [ -z "$edition" ]; then
 	if [ -t 0 ] || [ -r /dev/tty ]; then
 		say "Which edition of Mangoamp do you want?"
 		say "  1) TUI — radio in the terminal (default)"
-		say "  2) GTK — desktop window (Linux only)"
+		say "  2) GUI — desktop window (Go + DemiGlass, Linux)"
 		printf 'Choose 1 or 2 [1]: '
 		if [ -t 0 ]; then
 			read -r choice || choice=1
@@ -82,7 +82,7 @@ if [ -z "$edition" ]; then
 		case "$choice" in
 			2 | gtk | GTK | gui | GUI) edition=gtk ;;
 			1 | tui | TUI) edition=tui ;;
-			*) err "invalid choice '$choice' (use 1 for TUI or 2 for GTK)" ;;
+			*) err "invalid choice '$choice' (use 1 for TUI or 2 for GUI)" ;;
 		esac
 	else
 		edition=tui
@@ -91,10 +91,10 @@ fi
 case "$edition" in
 	tui | TUI) edition=tui; bin_name="mangoamp" ;;
 	gtk | GTK | gui | GUI) edition=gtk; bin_name="mangoamp-gui" ;;
-	*) err "unknown edition '$edition' (use tui or gtk)" ;;
+	*) err "unknown edition '$edition' (use tui or gui)" ;;
 esac
 if [ "$edition" = gtk ] && [ "$os" != linux ]; then
-	err "the GTK edition is Linux only. Use MANGOAMP_EDITION=tui on $os."
+	err "the desktop GUI edition is Linux only. Use MANGOAMP_EDITION=tui on $os."
 fi
 
 # --- downloader -------------------------------------------------------------
@@ -173,7 +173,7 @@ say "installed $dir/$bin_name"
 
 if [ "$edition" = gtk ]; then
 	# Desktop entry and freedesktop icon in the user's data folders. The
-	# desktop file name matches the GTK application id so Wayland docks, panels
+	# desktop file name matches the application id so Wayland docks, panels
 	# and the GNOME dash match the window to its icon.
 	share="${XDG_DATA_HOME:-$HOME/.local/share}"
 	apps="$share/applications"
